@@ -12,7 +12,7 @@ Earlier release notes follow for historical reference.
 
 # Current software-focused workflow
 
-The current app has two per-agent tabs: **Summary** (with expandable findings/evidence) and **Agent output**. The animation checkbox and Briefing tab have been removed. Animation automatically follows actual running work, and replay is stationary. The new LP monogram is shared by the header and Mac icon.
+The current app has two per-agent tabs: **Summary** (with expandable findings/evidence) and **Agent output**. The animation checkbox and Briefing tab have been removed. Animation automatically follows actual running work, and replay is stationary. A friendly lavender pilot bird with a mint folded wing is shared by the header and Mac icon.
 
 Both website fields offer offline suggestions from 20 AI/software companies. Type a name/domain, select with arrows and Enter, use Swap, or choose Suggest match. Matching is many-to-many category relevance, not proof of purchasing needs. Custom public URLs remain supported. Suggestions never invoke a model or start analysis automatically.
 

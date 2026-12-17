@@ -50,9 +50,9 @@ open dist/LeadPilot.app --args --replay "/absolute/path/to/run.json"
 | `storage.py` | Atomic JSON, complete-report validation, credential rejection and safe HTML/Markdown rendering |
 | `config.py` | Explicit `.env` location and environment/session settings |
 | `presentation.py` | Extractive summaries and readable details from each actual agent output; no extra model calls |
-| `ui_components.py` | Expandable stage views, status-driven animated graph and code-native flight-path mark |
+| `ui_components.py` | Expandable stage views, status-driven animated graph and friendly pilot-bird mark |
 | `style.qss` | Local system-font dark theme with blue and violet accents |
-| `scripts/create_icon.py` | Render the flight-path mark as the Mac application icon |
+| `scripts/create_icon.py` | Render the pilot-bird mark as the Mac application icon |
 | `tests/` | Deterministic unittest coverage; synthetic fixtures are tests only |
 | `build_mac.sh` | Native arm64 PyInstaller bundle and verification |
 | `DEMO.md` | Actual run results, checkpoint hashes and interview rehearsal |

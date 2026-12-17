@@ -1,4 +1,4 @@
-"""Render the native flight-path mark into the Mac bundle icon."""
+"""Render the friendly pilot mark into the Mac bundle icon."""
 from pathlib import Path
 import subprocess
 import sys

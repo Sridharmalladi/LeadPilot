@@ -9,22 +9,53 @@ from presentation import STAGES, stage_summary, stage_sections, sections_html, s
 
 
 def logo_icon(size=256):
-    """A code-native flight-path mark: independent signals joining a heading."""
+    """A friendly pilot bird with a folded wing, crisp at small icon sizes."""
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(size / 100, size / 100)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor('#202d4a'))
+    painter.setBrush(QColor('#19283f'))
     painter.drawRoundedRect(QRectF(3, 3, 94, 94), 24, 24)
-    painter.setPen(QPen(QColor('#c5cede'), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-    painter.drawLine(QPointF(28, 28), QPointF(28, 70))
-    painter.drawLine(QPointF(28, 70), QPointF(48, 70))
-    path = QPainterPath(QPointF(56, 70))
-    path.lineTo(56, 29); path.lineTo(68, 29)
-    path.cubicTo(86, 29, 86, 51, 68, 51); path.lineTo(56, 51)
-    painter.drawPath(path)
+    painter.setBrush(QColor('#223650'))
+    painter.drawEllipse(QRectF(19, 19, 65, 65))
+
+    # A short flight trail gives the mark a little lift without animation.
+    painter.setPen(QPen(QColor('#7084af'), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    trail = QPainterPath(QPointF(19, 70))
+    trail.cubicTo(26, 77, 38, 77, 44, 73)
+    painter.drawPath(trail)
+    painter.setPen(Qt.PenStyle.NoPen)
+
+    body = QPainterPath(QPointF(29, 49))
+    body.cubicTo(34, 34, 46, 29, 57, 34)
+    body.cubicTo(66, 30, 76, 37, 76, 47)
+    body.cubicTo(77, 61, 64, 71, 50, 68)
+    body.cubicTo(41, 68, 35, 64, 31, 58)
+    body.lineTo(21, 63)
+    body.lineTo(26, 51)
+    body.closeSubpath()
+    painter.setBrush(QColor('#b7adff'))
+    painter.drawPath(body)
+
+    wing = QPainterPath(QPointF(36, 49))
+    wing.lineTo(61, 43)
+    wing.lineTo(48, 65)
+    wing.cubicTo(44, 61, 39, 54, 36, 49)
+    painter.setBrush(QColor('#83dfcf'))
+    painter.drawPath(wing)
+
+    beak = QPainterPath(QPointF(75, 43))
+    beak.lineTo(84, 46)
+    beak.lineTo(75, 51)
+    beak.closeSubpath()
+    painter.setBrush(QColor('#f3be86'))
+    painter.drawPath(beak)
+    painter.setBrush(QColor('#19283f'))
+    painter.drawEllipse(QPointF(66, 43), 2.6, 2.6)
+    painter.setBrush(QColor('#ffffff'))
+    painter.drawEllipse(QPointF(66.7, 42.2), .8, .8)
     painter.end()
     return QIcon(pixmap)
 
