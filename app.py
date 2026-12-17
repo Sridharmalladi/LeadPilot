@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from PySide6.QtCore import Qt, QThread, Signal, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QFontDatabase
+from PySide6.QtGui import QDesktopServices, QFontDatabase, QPalette, QColor
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QMainWindow, QPushButton, QSplitter,
@@ -15,8 +15,10 @@ from PySide6.QtWidgets import (
 from agents import ROLES, run_pipeline, test_connection
 from config import load_settings
 from research import fetch_pages, normalize_url, resolve_public
-from storage import application_dir, load_report, report_html, report_markdown, save_report
+from storage import application_dir, load_report, report_markdown, save_report
 from urllib.parse import urlsplit
+from presentation import STAGES
+from ui_components import AgentFlow, StageView, logo_icon
 
 AGENT_NAMES = ["Seller research", "Prospect research", "Opportunity finder", "Sales writer", "Reviewer"]
 
@@ -112,6 +114,10 @@ class MainWindow(QMainWindow):
         self.report = None
         self.worker = None
         self.outputs = {}
+        self.current_sources = []
+        self.view_completed = False
+        self.view_warnings = []
+        self.follow_live = True
         self.running_agents = {}
         self.elapsed_timer = QTimer(self)
         self.elapsed_timer.setInterval(500)
@@ -126,10 +132,18 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(12)
         header = QHBoxLayout()
+        self.setWindowIcon(logo_icon())
+        mark = QLabel()
+        mark.setPixmap(logo_icon().pixmap(42, 42))
+        header.addWidget(mark)
         title = QLabel("LeadPilot")
         title.setObjectName("title")
         header.addWidget(title)
         header.addStretch()
+        self.motion_check = QCheckBox('Animate workflow')
+        self.motion_check.setChecked(True)
+        self.motion_check.setToolTip('Motion reflects real running work only. Turn off for reduced motion.')
+        header.addWidget(self.motion_check)
         settings = QPushButton("Settings")
         settings.clicked.connect(self.open_settings)
         header.addWidget(settings)
@@ -138,7 +152,7 @@ class MainWindow(QMainWindow):
         self.seller_field = QLineEdit()
         self.seller_field.setPlaceholderText("interface.ai")
         self.prospect_field = QLineEdit()
-        self.prospect_field.setPlaceholderText("regions.com")
+        self.prospect_field.setPlaceholderText("www.ally.com")
         for label, field in [("Seller website", self.seller_field), ("Prospect website", self.prospect_field)]:
             column = QVBoxLayout()
             caption = QLabel(label)
@@ -147,7 +161,7 @@ class MainWindow(QMainWindow):
             column.addWidget(field)
             fields.addLayout(column)
         layout.addLayout(fields)
-        self.extras_box = QPushButton("Additional sources & selling context (optional)")
+        self.extras_box = QPushButton("Additional sources and selling context")
         self.extras_box.setCheckable(True)
         self.extras_box.setChecked(False)
         layout.addWidget(self.extras_box, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -216,19 +230,27 @@ class MainWindow(QMainWindow):
             self.agent_list.addItem(f"{name}\nWaiting")
         activity_layout.addWidget(self.agent_list)
         splitter.addWidget(activity)
-        self.report_view = QTextBrowser()
-        self.report_view.setMinimumHeight(120)
-        self.report_view.setOpenExternalLinks(False)
-        self.report_view.anchorClicked.connect(self.inspect_source)
-        self.report_view.setHtml("<h2>Sales briefing</h2><p>Enter two company websites to begin.</p>"
-                                 "<p>Research, opportunities, a meeting brief and an email draft will appear here, with links to their evidence.</p>")
+        workspace = QWidget()
+        workspace_layout = QVBoxLayout(workspace)
+        workspace_layout.setContentsMargins(0, 0, 0, 0)
+        self.flow = AgentFlow()
+        self.extras_box.toggled.connect(self.update_flow_visibility)
+        self.flow.selected.connect(self.select_stage)
+        self.motion_check.toggled.connect(self.flow.set_motion_enabled)
+        workspace_layout.addWidget(self.flow)
+        self.summary_view = StageView()
+        self.report_view = StageView(detailed=True)
+        self.summary_view.source_clicked.connect(self.inspect_source)
+        self.report_view.source_clicked.connect(self.inspect_source)
         self.tabs = QTabWidget()
+        self.tabs.addTab(self.summary_view, "Summary")
         self.tabs.addTab(self.report_view, "Briefing")
         self.agent_output = QPlainTextEdit()
         self.agent_output.setReadOnly(True)
         self.agent_output.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self.tabs.addTab(self.agent_output, "Agent output")
-        splitter.addWidget(self.tabs)
+        workspace_layout.addWidget(self.tabs, 1)
+        splitter.addWidget(workspace)
         splitter.setSizes([230, 800])
         splitter.setStretchFactor(1, 1)
         layout.addWidget(splitter, 1)
@@ -236,6 +258,10 @@ class MainWindow(QMainWindow):
         self.status_label = QLabel("Ready for live research. Model calls may consume credits." if self.api_key else "Set your API key in Settings to run live research.")
         self.status_label.setWordWrap(True)
         footer.addWidget(self.status_label, 1)
+        self.previous_button = QPushButton('Previous report')
+        self.previous_button.setVisible(False)
+        self.previous_button.clicked.connect(self.show_previous_report)
+        footer.addWidget(self.previous_button)
         self.copy_button = QPushButton("Copy draft")
         self.save_button = QPushButton("Save report")
         self.copy_button.setEnabled(False)
@@ -243,11 +269,21 @@ class MainWindow(QMainWindow):
         self.copy_button.clicked.connect(self.copy_draft)
         self.save_button.clicked.connect(self.export_report)
         self.agent_list.currentRowChanged.connect(self.inspect_agent)
+        self.agent_list.itemClicked.connect(lambda: setattr(self, 'follow_live', False))
         self.seller_field.returnPressed.connect(self.start_analysis)
         self.prospect_field.returnPressed.connect(self.start_analysis)
         footer.addWidget(self.copy_button)
         footer.addWidget(self.save_button)
         layout.addLayout(footer)
+        self.agent_list.setCurrentRow(0)
+
+    def update_flow_visibility(self):
+        self.flow.setVisible(self.height() >= 700 and not self.extras_box.isChecked())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, 'flow'):
+            self.update_flow_visibility()
 
     def open_settings(self):
         dialog = SettingsDialog(self.api_key, self.model, self)
@@ -279,12 +315,20 @@ class MainWindow(QMainWindow):
             self.status_label.setText(str(error))
             return
         self.outputs = {}
+        self.current_sources = []
+        self.view_completed = False
+        self.view_warnings = []
+        self.follow_live = True
         self.running_agents = {}
-        self.agent_list.setCurrentRow(-1)
+        self.flow.reset()
+        self.refresh_views()
+        self.tabs.setCurrentIndex(0)
+        self.previous_button.setVisible(self.report is not None)
+        self.agent_list.setCurrentRow(0)
         for index, name in enumerate(AGENT_NAMES):
             self.agent_list.item(index).setText(name + "\nWaiting")
         self.set_busy(True)
-        self.mode_label.setText("Live analysis in progress. " + ("Previous completed report remains below." if self.report else "Fetching public company sources."))
+        self.mode_label.setText('Live analysis · Outputs appear as each agent completes. ' + ('Previous report is available separately.' if self.report else 'Fetching public company sources.'))
         key, model = self.api_key, self.model
         self.worker = Worker(lambda progress: collect_and_analyze(seller, prospect, key, model, options, progress), self)
         self.worker.progress.connect(self.update_progress)
@@ -294,29 +338,52 @@ class MainWindow(QMainWindow):
         self.worker.start()
 
     def set_busy(self, busy):
-        for control in (self.analyze_button, self.load_button, self.seller_field, self.prospect_field, self.extras_box):
+        for control in (self.analyze_button, self.load_button, self.seller_field, self.prospect_field, self.extras_box, self.extras_scroll):
             control.setEnabled(not busy)
 
     def update_progress(self, role, status, elapsed, output):
         if role == "collection":
+            self.flow.collection_running = True
+            self.flow.sync_timer()
             if output:
+                prefix = 'S' if output['role'] == 'seller' else 'P'
+                self.current_sources = [s for s in self.current_sources if not s['id'].startswith(prefix)] + output['sources']
                 dates = ", ".join(s["id"] + " " + str(s["fetched_at"]) for s in output["sources"])
                 self.status_label.setText(("Using cached snapshots: " if output["cached"] else "Collected sources: ") + dates)
             else:
                 self.status_label.setText("Collecting public website pages and checking robots.txt…")
+            self.refresh_views()
             return
         index = ROLES.index(role)
+        self.flow.collection_running = False
+        self.flow.set_state(role, status)
+        if self.agent_list.currentRow() == index:
+            self.refresh_views()
         if status == "running":
             self.running_agents[role] = time.monotonic()
         else:
             self.running_agents.pop(role, None)
         duration = f" · {elapsed:.1f}s" if status != "running" else ""
         self.agent_list.item(index).setText(AGENT_NAMES[index] + "\n" + status.capitalize() + duration)
-        self.status_label.setText(AGENT_NAMES[index] + ": " + status + duration)
+        self.status_label.setText((STAGES[role][1] if status == 'running' else AGENT_NAMES[index] + ': ' + status) + duration)
         if output is not None:
             self.outputs[role] = output
+            if self.follow_live:
+                self.agent_list.setCurrentRow(index)
+            self.refresh_views()
             if self.agent_list.currentRow() == index:
-                self.inspect_agent(index)
+                self.update_raw_output(index)
+
+    def refresh_views(self, completed=None, warnings=None):
+        if completed is not None:
+            self.view_completed = completed
+        if warnings is not None:
+            self.view_warnings = warnings
+        role = ROLES[max(0, self.agent_list.currentRow())]
+        sources = [s for s in self.current_sources if s['id'].startswith('S' if role == 'seller' else 'P')] if role in ('seller', 'prospect') else self.current_sources
+        for view in (self.summary_view, self.report_view):
+            status = 'collecting' if self.flow.collection_running else self.flow.states[role]
+            view.set_outputs(self.outputs, sources, self.view_warnings, self.view_completed, role, status)
 
     def refresh_elapsed(self):
         for role, started in self.running_agents.items():
@@ -324,6 +391,8 @@ class MainWindow(QMainWindow):
             self.agent_list.item(index).setText(AGENT_NAMES[index] + f"\nRunning · {time.monotonic() - started:.1f}s")
 
     def analysis_failed(self, error):
+        self.flow.collection_running = False
+        self.flow.sync_timer()
         safe = error.replace(self.api_key, "[redacted]") if self.api_key else error
         self.status_label.setText(safe + " Retry analysis or load a saved report.")
         self.mode_label.setText("Live analysis failed. " + ("Previous completed report remains available." if self.report else "No completed report was created."))
@@ -331,7 +400,14 @@ class MainWindow(QMainWindow):
     def display_report(self, report, replay=False):
         self.report = report
         self.outputs = report["agents"].copy()
-        self.report_view.setHtml(report_html(report))
+        self.current_sources = report['sources']
+        self.running_agents = {}
+        self.flow.reset(recorded=replay)
+        if not replay:
+            for role in ROLES:
+                self.flow.set_state(role, 'completed')
+        self.refresh_views(completed=True, warnings=report['warnings'])
+        self.previous_button.setVisible(False)
         self.tabs.setCurrentIndex(0)
         self.copy_button.setEnabled(True)
         self.save_button.setEnabled(True)
@@ -340,16 +416,42 @@ class MainWindow(QMainWindow):
         self.mode_label.setText(("Saved run — recorded on " if replay else "Live run completed on ") + report["completed_at"] + ("; no live agent calls." if replay else "; " + report["model"]))
         self.status_label.setText("Saved report opened offline." if replay else "Complete. Report and evidence saved locally.")
         if self.agent_list.currentRow() >= 0:
-            self.inspect_agent(self.agent_list.currentRow())
-            self.tabs.setCurrentIndex(0)
+            self.update_raw_output(self.agent_list.currentRow())
+
+    def select_stage(self, index):
+        self.follow_live = False
+        self.agent_list.setCurrentRow(index)
+        role = ROLES[index]
+        if role in self.report_view.sections:
+            section = self.report_view.sections[role]
+            section.toggle.setChecked(True)
+            self.report_view.ensureWidgetVisible(section)
 
     def inspect_agent(self, index):
+        self.update_raw_output(index)
+        if index >= 0:
+            self.refresh_views()
+
+    def update_raw_output(self, index):
         if index < 0:
             return
         role = ROLES[index]
         output = self.outputs.get(role)
         self.agent_output.setPlainText(json.dumps(output, indent=2, ensure_ascii=False) if output else "This agent has not produced an output for this run.")
-        self.tabs.setCurrentIndex(1)
+
+    def show_previous_report(self):
+        if not self.report:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Previous completed report · ' + self.report['completed_at'])
+        dialog.resize(850, 650)
+        layout = QVBoxLayout(dialog)
+        view = StageView(detailed=True)
+        view.set_outputs(self.report['agents'], self.report['sources'], self.report['warnings'], completed=True)
+        sources = self.report['sources']
+        view.source_clicked.connect(lambda link: self.inspect_source(link, sources))
+        layout.addWidget(view)
+        dialog.exec()
 
     def choose_report(self):
         path, _ = QFileDialog.getOpenFileName(self, "Open a completed LeadPilot run", str(application_dir() / "reports"), "LeadPilot reports (*.json)")
@@ -382,10 +484,10 @@ class MainWindow(QMainWindow):
             except (ValueError, OSError) as error:
                 self.status_label.setText("Could not save report: " + str(error))
 
-    def inspect_source(self, link):
-        if not self.report or link.scheme() != "source":
+    def inspect_source(self, link, sources=None):
+        if link.scheme() != "source":
             return
-        source = next((s for s in self.report["sources"] if s["id"] == link.path()), None)
+        source = next((s for s in (self.current_sources if sources is None else sources) if s['id'] == link.path()), None)
         if not source:
             return
         dialog = QDialog(self)
@@ -432,7 +534,16 @@ class MainWindow(QMainWindow):
 
 def main():
     application = QApplication(sys.argv)
-    application.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    application.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    application.setStyle('Fusion')
+    palette = application.palette()
+    for role, color in [(QPalette.ColorRole.Window, '#101722'), (QPalette.ColorRole.WindowText, '#e5ecf9'),
+                        (QPalette.ColorRole.Base, '#182233'), (QPalette.ColorRole.Text, '#e5ecf9'),
+                        (QPalette.ColorRole.Button, '#202d43'), (QPalette.ColorRole.ButtonText, '#e5ecf9'),
+                        (QPalette.ColorRole.Highlight, '#567ac4'), (QPalette.ColorRole.HighlightedText, '#ffffff')]:
+        palette.setColor(role, QColor(color))
+    application.setPalette(palette)
+    application.setWindowIcon(logo_icon())
     application.setApplicationName("LeadPilot")
     application.setOrganizationName("LeadPilot")
     application.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont))

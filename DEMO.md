@@ -1,5 +1,13 @@
 # Interview rehearsal
 
+## Dark interface update
+
+Select an agent, then choose **Summary**, **Briefing**, or **Agent output**. All three views stay scoped to the selected agent. Summary is a short extract from its actual output; Briefing has expandable sections for its complete findings; Agent output retains the original JSON. The reviewer includes the revised draft. Source links still open the actual collected snapshots.
+
+The workflow graph shows the two parallel researchers joining the opportunity finder, writer and reviewer. Moving signals and node rings follow real running statuses only. Saved runs remain stationary; **Animate workflow** disables motion. The graph hides at compact window heights or while additional sources are expanded, preserving space for reading.
+
+Update validation: 28 deterministic tests passed, including all three views following each of the five agent selections, unchanged JSON, safe expandable details, partial results, stationary replay and reduced motion. A further real Interface.ai → Ally analysis observed all five running stages, captured distinct animation frames during actual calls, and confirmed the animation timer stopped on completion. The Mac bundle was rebuilt with the new dark theme and flight-path application icon. Existing saved runs remain compatible.
+
 ## Ready on this Mac
 
 Open `dist/LeadPilot.app`. Use **interface.ai → www.ally.com** for the live banking example. Regions.com returned a JavaScript security challenge during rehearsal, so it is not the demo prospect. The collector now rejects that challenge as insufficient company evidence.

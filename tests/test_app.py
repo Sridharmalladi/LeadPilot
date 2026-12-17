@@ -84,3 +84,43 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Provider unavailable", window.status_label.text())
         self.assertTrue(window.analyze_button.isEnabled())
         window.close()
+
+    def test_three_views_update_live_and_preserve_raw_stage_output(self):
+        from app import MainWindow
+        from fixtures import OUTPUTS, SOURCES
+        import json
+        window = MainWindow()
+        self.assertEqual([window.tabs.tabText(i) for i in range(3)], ['Summary', 'Briefing', 'Agent output'])
+        window.update_progress('collection', 'running', 0, {'role': 'seller', 'sources': SOURCES[:1], 'cached': False})
+        window.update_progress('seller', 'running', 0, None)
+        self.assertTrue(window.flow.timer.isActive())
+        window.update_progress('seller', 'completed', 1.2, OUTPUTS['seller'])
+        self.assertIn('Inventory software', window.summary_view.toPlainText())
+        self.assertIn('Inventory software', window.report_view.toPlainText())
+        window.agent_list.setCurrentRow(0)
+        self.assertEqual(json.loads(window.agent_output.toPlainText()), OUTPUTS['seller'])
+        section = window.report_view.sections['seller']
+        section.toggle.setChecked(True)
+        self.assertFalse(section.body.isHidden())
+        section.toggle.setChecked(False)
+        self.assertTrue(section.body.isHidden())
+        window.close()
+
+    def test_recorded_run_has_no_animation_and_tabs_follow_selected_agent(self):
+        from app import MainWindow
+        from test_storage import sample_report
+        window = MainWindow()
+        window.display_report(sample_report(), replay=True)
+        self.assertFalse(window.flow.timer.isActive())
+        for index, role in enumerate(sample_report()['agents']):
+            window.tabs.setCurrentIndex(0)
+            window.agent_list.setCurrentRow(index)
+            self.assertEqual(set(window.report_view.sections), {role})
+            self.assertEqual(set(window.summary_view.sections), {role})
+            self.assertEqual(window.tabs.currentIndex(), 0)
+        self.assertTrue(all(state == 'recorded' for state in window.flow.states.values()))
+        window.flow.set_motion_enabled(False)
+        window.update_progress('seller', 'running', 0, None)
+        self.assertFalse(window.flow.timer.isActive())
+        window.update_progress('seller', 'failed', 1, None)
+        window.close()

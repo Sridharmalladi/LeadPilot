@@ -10,6 +10,8 @@ Open `dist/LeadPilot.app`. It is a native arm64 bundle for macOS 14 or later, bu
 
 For a live analysis, open Settings, enter your OpenRouter key and test the selected model. The key is session-only. The tested default is `openai/gpt-4.1-mini`; availability and prices can change, and calls consume credits. Reports contain no key. Use Interface.ai as seller and Ally.com as prospect for the rehearsed banking example.
 
+Select an agent in the left list, then use **Summary**, **Briefing**, or **Agent output**. All three tabs follow that agent: one short extractive conclusion, expandable readable details, and unchanged raw JSON. Live outputs appear as each agent completes. The dark workflow graph animates real running calls and stays stationary in saved replay; turn off **Animate workflow** for reduced motion. At smaller window heights the graph hides to keep the content readable.
+
 Choose **Load saved report** to open a genuine recorded run without a key or network. Reports and original website snapshots live under:
 
 ```text
@@ -47,7 +49,10 @@ open dist/LeadPilot.app --args --replay "/absolute/path/to/run.json"
 | `agents.py` | Five prompts/calls, parallel research, dependent stages, JSON validation and citation checks |
 | `storage.py` | Atomic JSON, complete-report validation, credential rejection and safe HTML/Markdown rendering |
 | `config.py` | Explicit `.env` location and environment/session settings |
-| `style.qss` | Local system-font, off-white and teal styling |
+| `presentation.py` | Extractive summaries and readable details from each actual agent output; no extra model calls |
+| `ui_components.py` | Expandable stage views, status-driven animated graph and code-native flight-path mark |
+| `style.qss` | Local system-font dark theme with blue and violet accents |
+| `scripts/create_icon.py` | Render the flight-path mark as the Mac application icon |
 | `tests/` | Deterministic unittest coverage; synthetic fixtures are tests only |
 | `build_mac.sh` | Native arm64 PyInstaller bundle and verification |
 | `DEMO.md` | Actual run results, checkpoint hashes and interview rehearsal |
