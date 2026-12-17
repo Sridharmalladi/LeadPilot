@@ -1,0 +1,66 @@
+# Interview rehearsal
+
+## Ready on this Mac
+
+Open `dist/LeadPilot.app`. Use **interface.ai → www.ally.com** for the live banking example. Regions.com returned a JavaScript security challenge during rehearsal, so it is not the demo prospect. The collector now rejects that challenge as insufficient company evidence.
+
+The bundle is Apple Silicon arm64, built with Python 3.12.13 and PyInstaller 6.22.3 on macOS 26.5.2. Architecture and deep/strict ad-hoc signature verification passed. The app is local and not notarized; no installer, service or backend is needed.
+
+## Genuine saved runs
+
+These files are local, under `~/Library/Application Support/LeadPilot/reports/`, and are deliberately excluded from Git. They contain actual website snapshots and all five actual model outputs. All timestamps below are UTC (the evening of December 16 in Chicago).
+
+| Pair | Recorded file | Sources | Reviewed claims |
+| --- | --- | --- | --- |
+| Interface.ai → Ally Financial | `2026-12-17T05-10-53+00-00.json` | 6 | 12 |
+| Slack → Automattic | `2026-12-17T05-08-47+00-00.json` | 6 | 10 |
+
+Both used `openai/gpt-4.1-mini` with real OpenRouter requests. The separate connection test also succeeded. None of the opportunity suggestions establish an actual purchasing need: the rehearsed opportunities were labeled **hypothesis to validate**.
+
+| Pair | Seller | Prospect | Opportunities | Writer | Reviewer |
+| --- | --- | --- | --- | --- | --- |
+| Interface.ai → Ally | 4.91s | 8.63s | 5.87s | 3.59s | 17.78s |
+| Slack → Automattic | 6.23s | 5.74s | 5.19s | 6.12s | 16.16s |
+
+The first two durations overlap; they are independently timed parallel requests. Times exclude public-page collection. Future network/model times and outputs will vary.
+
+## 60–90 second presentation
+
+1. Enter `interface.ai` and `www.ally.com`. In Settings, supply the session key and test the model before the interview. Click **Analyze companies**.
+2. Explain: “Two independently instructed agents research seller and prospect in parallel. Three more find possible matches, write a sales brief, and review factual claims against the collected sources.”
+3. Show the actual activity states and durations. Open an agent output, then return to Briefing.
+4. Scroll to an opportunity. Call out its hypothesis label. Click a source ID to show the exact collected text and original URL.
+5. Show the discovery questions, pitch, email draft and claims reviewed. Explain a limitation or warning. Copy the draft; nothing is sent.
+6. If network or credits fail, explicitly choose **Load saved report**, open the Ally run above and point to “Saved run — recorded on …; no live agent calls.” There is no simulated replay execution.
+
+Suggested pitch: “I built a lightweight tool to automate sales preparation. Five specialized model calls interpret real company information, identify potential opportunities, prepare a briefing and review it against the sources. It gives a representative a starting point while making evidence and uncertainty inspectable.”
+
+For Interface.ai, frame it as internal sales research. For Pareto Labs, emphasize the working desktop workflow, independent outputs, error handling and traceable evidence.
+
+## Checks actually performed
+
+- `python -m unittest discover -s tests -v`: 24 deterministic tests passed, including unsafe URLs/DNS/redirects (including multicast and IPv6 site-local addresses), response-size limits, robots denial, timeout/empty/challenge pages, stable source IDs, bounded pasted text, cache dates, parallel role dependencies, API retry/auth/JSON failures, citation checks, unsupported/uncited claims, credential rejection, complete-report validation and offline round trips.
+- Qt event-loop test: a provider failure leaves Analyze disabled only while working, retains the previous complete report and restores controls afterward.
+- Real source collection and five-call live analyses for both pairs above; no fixtures or fabricated fallback reports used.
+- A further native UI live run of Interface.ai → Ally completed at `2026-12-17T05:17:09+00:00`, saving another genuine run. The Analyze button remained disabled during execution and 193 Qt timer callbacks continued while the network work ran. One earlier rehearsal was interrupted by the concurrent Wi-Fi-off test; it surfaced a collection timeout and was rerun successfully after connectivity was restored.
+- Native Qt controls exercised: saved-run loading, all five output selections, copy, JSON export/reopen, Markdown export, source-inspection dialog and long-report scrolling. Exported data matched the original outputs.
+- Native window screenshots inspected at 1150×760 and 840×620. The expanded source form uses scrolling to preserve readable controls. Light styling remains readable with the Mac in dark mode.
+- `bash build_mac.sh` succeeded; `file` reported `Mach-O 64-bit executable arm64`; `codesign --verify --deep --strict` passed.
+- Actual packaged app launched through macOS LaunchServices using `--replay` and the real Ally report while Wi-Fi (`en0`) was **Off**. Its native window visibly rendered the recorded report, citations and actual agent durations with no API key. Wi-Fi was restored to **On** afterward. A separate bundle process also stayed running with all network operations denied and working directory `/`.
+- VS Code remained open for this build session. The bundle was launched independently through LaunchServices, but a literal Finder double-click with the editor closed remains a useful final rehearsal before screen sharing.
+
+Do not show `.env` or the editor's credential tab during screen sharing. The app's Settings key field is masked. Reports, cache, screenshots, build output and `.env` stay local.
+
+## GitHub checkpoints
+
+Public repository: https://github.com/Sridharmalladi/LeadPilot
+
+| Step | Commit | Checks at checkpoint |
+| --- | --- | --- |
+| 1 · Desktop shell | `2bf244a29ad26de5f3a774146cf31d1c1400583b` | 2 tests passed; remote HEAD matched |
+| 2 · Public website collection | `d4a4d18546968172000a8bd280028f2841929240` | 9 tests passed; real Interface.ai pages fetched; remote HEAD matched |
+| 3 · Five agents | `a684a6c541fb8e57ce2a7a0ffaa2af1ecc731eb9` | 15 tests passed; remote HEAD matched; real model connection tested |
+| 4 · Reports and replay | `4e593436e41ea7ae50750cee2528f86b07129fbe` | 20 tests passed; remote HEAD matched |
+| 5 · Packaging and rehearsal | Current final commit (`git rev-parse HEAD`) | 24 tests, two real pairs, native build, control checks and packaged offline replay |
+
+The handoff message includes the final step's commit. No force pushes were used. Before each checkpoint, intended files were inspected and staged explicitly. Reachable Git history was checked for OpenRouter credential patterns; no key is published.

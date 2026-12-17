@@ -1,6 +1,6 @@
 """LeadPilot's single window. Network work belongs in background workers."""
-import html
 import json
+import time
 from pathlib import Path
 import sys
 
@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QMainWindow, QPushButton, QSplitter,
     QTextBrowser, QVBoxLayout, QWidget, QCheckBox, QComboBox, QFileDialog,
-    QGroupBox, QMessageBox, QPlainTextEdit, QTabWidget,
+    QPlainTextEdit, QTabWidget, QScrollArea,
 )
 from agents import ROLES, run_pipeline, test_connection
 from config import load_settings
@@ -112,6 +112,11 @@ class MainWindow(QMainWindow):
         self.report = None
         self.worker = None
         self.outputs = {}
+        self.running_agents = {}
+        self.elapsed_timer = QTimer(self)
+        self.elapsed_timer.setInterval(500)
+        self.elapsed_timer.timeout.connect(self.refresh_elapsed)
+        self.elapsed_timer.start()
         self.setWindowTitle("LeadPilot")
         self.resize(1150, 760)
         self.setMinimumSize(840, 620)
@@ -119,7 +124,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
         layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
+        layout.setSpacing(12)
         header = QHBoxLayout()
         title = QLabel("LeadPilot")
         title.setObjectName("title")
@@ -142,12 +147,14 @@ class MainWindow(QMainWindow):
             column.addWidget(field)
             fields.addLayout(column)
         layout.addLayout(fields)
-        self.extras_box = QGroupBox("Additional sources & selling context (optional)")
+        self.extras_box = QPushButton("Additional sources & selling context (optional)")
         self.extras_box.setCheckable(True)
         self.extras_box.setChecked(False)
-        extras_layout = QVBoxLayout(self.extras_box)
+        layout.addWidget(self.extras_box, alignment=Qt.AlignmentFlag.AlignLeft)
         self.extras_content = QWidget()
+        self.extras_content.setObjectName("extraContent")
         form = QFormLayout(self.extras_content)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.setContentsMargins(0, 0, 0, 0)
         self.selling_context = QLineEdit()
         self.selling_context.setPlaceholderText("User-supplied context, not website evidence")
@@ -176,11 +183,16 @@ class MainWindow(QMainWindow):
         self.pasted_text.setMaximumHeight(70)
         form.addRow("Source text", self.pasted_text)
         self.cache_check = QCheckBox("Reuse saved source snapshots if available (original dates will be shown)")
+        self.cache_check.setToolTip("Cached evidence keeps its original collection date. New agent calls still run.")
         form.addRow(self.cache_check)
-        extras_layout.addWidget(self.extras_content)
-        self.extras_content.setVisible(False)
-        self.extras_box.toggled.connect(self.extras_content.setVisible)
-        layout.addWidget(self.extras_box)
+        self.extras_scroll = QScrollArea()
+        self.extras_scroll.setWidgetResizable(True)
+        self.extras_scroll.setWidget(self.extras_content)
+        self.extras_scroll.setMinimumHeight(100)
+        self.extras_scroll.setMaximumHeight(120)
+        self.extras_scroll.setVisible(False)
+        self.extras_box.toggled.connect(self.extras_scroll.setVisible)
+        layout.addWidget(self.extras_scroll)
         buttons = QHBoxLayout()
         self.analyze_button = QPushButton("Analyze companies")
         self.analyze_button.setObjectName("primary")
@@ -205,6 +217,7 @@ class MainWindow(QMainWindow):
         activity_layout.addWidget(self.agent_list)
         splitter.addWidget(activity)
         self.report_view = QTextBrowser()
+        self.report_view.setMinimumHeight(120)
         self.report_view.setOpenExternalLinks(False)
         self.report_view.anchorClicked.connect(self.inspect_source)
         self.report_view.setHtml("<h2>Sales briefing</h2><p>Enter two company websites to begin.</p>"
@@ -220,7 +233,7 @@ class MainWindow(QMainWindow):
         splitter.setStretchFactor(1, 1)
         layout.addWidget(splitter, 1)
         footer = QHBoxLayout()
-        self.status_label = QLabel("Set your API key in Settings to run live research.")
+        self.status_label = QLabel("Ready for live research. Model calls may consume credits." if self.api_key else "Set your API key in Settings to run live research.")
         self.status_label.setWordWrap(True)
         footer.addWidget(self.status_label, 1)
         self.copy_button = QPushButton("Copy draft")
@@ -266,6 +279,7 @@ class MainWindow(QMainWindow):
             self.status_label.setText(str(error))
             return
         self.outputs = {}
+        self.running_agents = {}
         self.agent_list.setCurrentRow(-1)
         for index, name in enumerate(AGENT_NAMES):
             self.agent_list.item(index).setText(name + "\nWaiting")
@@ -292,6 +306,10 @@ class MainWindow(QMainWindow):
                 self.status_label.setText("Collecting public website pages and checking robots.txt…")
             return
         index = ROLES.index(role)
+        if status == "running":
+            self.running_agents[role] = time.monotonic()
+        else:
+            self.running_agents.pop(role, None)
         duration = f" · {elapsed:.1f}s" if status != "running" else ""
         self.agent_list.item(index).setText(AGENT_NAMES[index] + "\n" + status.capitalize() + duration)
         self.status_label.setText(AGENT_NAMES[index] + ": " + status + duration)
@@ -299,6 +317,11 @@ class MainWindow(QMainWindow):
             self.outputs[role] = output
             if self.agent_list.currentRow() == index:
                 self.inspect_agent(index)
+
+    def refresh_elapsed(self):
+        for role, started in self.running_agents.items():
+            index = ROLES.index(role)
+            self.agent_list.item(index).setText(AGENT_NAMES[index] + f"\nRunning · {time.monotonic() - started:.1f}s")
 
     def analysis_failed(self, error):
         safe = error.replace(self.api_key, "[redacted]") if self.api_key else error
@@ -331,10 +354,13 @@ class MainWindow(QMainWindow):
     def choose_report(self):
         path, _ = QFileDialog.getOpenFileName(self, "Open a completed LeadPilot run", str(application_dir() / "reports"), "LeadPilot reports (*.json)")
         if path:
-            try:
-                self.display_report(load_report(path), replay=True)
-            except (ValueError, OSError) as error:
-                self.status_label.setText("Could not open saved run: " + str(error))
+            self.open_report(path)
+
+    def open_report(self, path):
+        try:
+            self.display_report(load_report(path), replay=True)
+        except (ValueError, OSError) as error:
+            self.status_label.setText("Could not open saved run: " + str(error))
 
     def copy_draft(self):
         if self.report:
@@ -391,7 +417,7 @@ class MainWindow(QMainWindow):
         dialog.source_worker = Worker(validate, dialog)
         dialog.source_worker.succeeded.connect(lambda value: QDesktopServices.openUrl(QUrl(value)))
         dialog.source_worker.failed.connect(lambda error: self.status_label.setText(error))
-        dialog.source_worker.finished.connect(lambda: button.setEnabled(True))
+        dialog.source_worker.finished.connect(dialog.accept)
         # Keep the worker owned by the main window if the source dialog closes.
         dialog.source_worker.setParent(self)
         dialog.source_worker.start()
@@ -406,6 +432,7 @@ class MainWindow(QMainWindow):
 
 def main():
     application = QApplication(sys.argv)
+    application.styleHints().setColorScheme(Qt.ColorScheme.Light)
     application.setApplicationName("LeadPilot")
     application.setOrganizationName("LeadPilot")
     application.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont))
@@ -413,6 +440,8 @@ def main():
     application.setStyleSheet(style.read_text(encoding="utf-8"))
     window = MainWindow()
     window.show()
+    if len(sys.argv) == 3 and sys.argv[1] == "--replay":
+        window.open_report(sys.argv[2])
     sys.exit(application.exec())
 
 

@@ -167,6 +167,9 @@ def evidence_warnings(value):
             warnings.append(f"No sources cited: {claim}")
         if value.get("supported") is False:
             warnings.append(f"Reviewer flagged: {claim} — {value.get('reason', '')}")
+        for field in ("summary", "meeting_brief", "pitch", "email_body"):
+            if isinstance(value.get(field), str) and not re.search(r"\[[SP]\d+\]", value[field]):
+                warnings.append(f"No inline sources in {field}; inspect the documented claims and source snapshots.")
         for child in value.values():
             warnings.extend(evidence_warnings(child))
     elif isinstance(value, list):

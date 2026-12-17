@@ -22,6 +22,12 @@ class ResearchError(ValueError):
     pass
 
 
+def is_public_address(value):
+    address = ipaddress.ip_address(value)
+    return (address.is_global and not address.is_multicast and not address.is_reserved
+            and not getattr(address, "is_site_local", False))
+
+
 def normalize_url(value):
     value = value.strip()
     if not value or re.search(r"[\s\\\x00-\x1f]", value):
@@ -43,7 +49,7 @@ def normalize_url(value):
             if not re.fullmatch(r"[a-z0-9.-]+", host):
                 raise ValueError()
         else:
-            if not address.is_global:
+            if not is_public_address(address):
                 raise ValueError()
         authority = f"[{host}]" if ":" in host else host
         return urlunsplit((parts.scheme, authority, parts.path or "/", parts.query, ""))
@@ -57,7 +63,7 @@ def resolve_public(host, port):
     except OSError:
         raise ResearchError(f"Could not resolve {host}. Check the domain and connection.") from None
     addresses = list(dict.fromkeys(answer[4][0] for answer in answers))
-    if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+    if not addresses or any(not is_public_address(ip) for ip in addresses):
         raise ResearchError(f"{host} resolves to a non-public address; request blocked.")
     return addresses
 
@@ -147,7 +153,7 @@ def fetch_pages(url, prefix, extra_urls=(), pasted=None, use_cache=False, data_d
         raise ResearchError("Supply at most two extra public URLs, assigned to seller or prospect.")
     extra_urls = [normalize_url(item) for item in extra_urls]
     folder = Path(data_dir) if data_dir else application_dir()
-    cache_key = hashlib.sha256((url + repr(extra_urls) + repr(pasted) + prefix).encode()).hexdigest()
+    cache_key = hashlib.sha256(("v2" + url + repr(extra_urls) + repr(pasted) + prefix).encode()).hexdigest()
     cache_path = folder / "cache" / (cache_key + ".json")
     if use_cache and cache_path.exists():
         cached = read_json(cache_path)
@@ -170,7 +176,8 @@ def fetch_pages(url, prefix, extra_urls=(), pasted=None, use_cache=False, data_d
 
     queue = list(dict.fromkeys([url] + extra_urls))
     sources, warnings, visited = [], [], set()
-    budget = 12000
+    pasted_text = pasted.get("text", "").strip()[:5000] if pasted else ""
+    budget = 12000 - len(pasted_text)
     for target in queue:
         if len(sources) >= 3 or budget <= 0 or len(visited) >= 5:
             break
@@ -183,6 +190,8 @@ def fetch_pages(url, prefix, extra_urls=(), pasted=None, use_cache=False, data_d
             if status != 200:
                 raise ResearchError(f"{target}: HTTP {status} (blocked or unavailable).")
             title, text, links = parse_page(html, final_url)
+            if re.search(r"security check|verify you are human|checking your browser|access denied|javascript (?:is )?disabled|enable (?:cookies and )?javascript|pardon our interruption", title + " " + text[:600], re.I):
+                raise ResearchError(f"{target}: security challenge or browser-only page; no usable company evidence.")
             if len(text) < 180:
                 raise ResearchError(f"{target}: too little readable text ({len(text)} characters).")
             if any(source["url"] == final_url for source in sources):
@@ -195,9 +204,9 @@ def fetch_pages(url, prefix, extra_urls=(), pasted=None, use_cache=False, data_d
                 queue.extend(links)
         except (ResearchError, requests.RequestException) as error:
             warnings.append(str(error) or f"{target}: request timed out.")
-    if pasted and pasted.get("text", "").strip():
+    if pasted_text:
         source_url = normalize_url(pasted["url"])
-        text = pasted["text"].strip()[:5000]
+        text = pasted_text
         sources.append({"id": prefix + str(len(sources) + 1), "url": source_url,
                         "title": "User-provided source text", "fetched_at": None,
                         "provided_at": now_iso(), "text": text, "origin": "user-provided, not fetched"})

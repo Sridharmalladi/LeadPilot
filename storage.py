@@ -110,7 +110,9 @@ def report_sections(report):
     sections = []
     for role, label in (("seller", "Seller"), ("prospect", "Prospect")):
         profile = agents[role]
-        sections.append((label + ": " + profile["company"], [profile["summary"], "Unknowns: " + "; ".join(profile["unknowns"])]))
+        claim_field = "capabilities" if role == "seller" else "business_signals"
+        claims = [item["claim"] + " " + " ".join("[" + s + "]" for s in item["source_ids"]) for item in profile[claim_field]]
+        sections.append((label + ": " + profile["company"], [profile["summary"]] + claims + ["Unknowns: " + "; ".join(profile["unknowns"])]))
     opportunities = agents["opportunities"]["opportunities"]
     for index, opportunity in enumerate(opportunities, 1):
         sections.append((f"Opportunity {index}: " + opportunity["title"], [opportunity["status"],

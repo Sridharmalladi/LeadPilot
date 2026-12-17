@@ -48,6 +48,7 @@ class AgentTests(unittest.TestCase):
         warnings = evidence_warnings(output)
         self.assertTrue(any("Unproven" in item for item in warnings))
         self.assertTrue(any("source" in item.lower() for item in warnings))
+        self.assertTrue(any("summary" in item for item in evidence_warnings({"summary": "Uncited company facts"})))
 
     def test_http_auth_error_is_safe_and_not_retried(self):
         from agents import call_model, AgentError

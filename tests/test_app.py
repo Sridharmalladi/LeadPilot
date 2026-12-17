@@ -10,6 +10,8 @@ class WindowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
+        from pathlib import Path
+        cls.qt.setStyleSheet(Path('style.qss').read_text())
 
     def test_empty_window_does_not_offer_a_fake_report(self):
         from app import MainWindow
@@ -27,6 +29,19 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(dialog.key_field.echoMode(), QLineEdit.EchoMode.Password)
         self.assertIn("session", dialog.description.text().lower())
         dialog.close()
+
+    def test_expanded_sources_scroll_instead_of_compressing_input_controls(self):
+        from app import MainWindow
+        from PySide6.QtTest import QTest
+        window = MainWindow()
+        window.resize(840, 620)
+        window.show()
+        window.extras_box.setChecked(True)
+        QTest.qWait(30)
+        self.assertGreaterEqual(window.selling_context.height(), 30)
+        self.assertGreater(window.extras_scroll.verticalScrollBar().maximum(), 0)
+        self.assertGreaterEqual(window.report_view.height(), 100)
+        window.close()
 
     def test_replay_labels_recorded_outputs_and_copy_uses_revised_draft(self):
         from app import MainWindow

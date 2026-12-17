@@ -10,9 +10,19 @@ class ResearchTests(unittest.TestCase):
     def test_public_urls_are_normalized_but_unsafe_inputs_are_rejected(self):
         from research import normalize_url, ResearchError
         self.assertEqual(normalize_url("example.com/about#team"), "https://example.com/about")
-        for url in ["file:///etc/passwd", "https://a:b@example.com", "http://localhost", "http://127.0.0.1", "http://[::1]", "http://169.254.169.254", "https://example.com:22", "http://2130706433", "http://foo.local"]:
+        for url in ["file:///etc/passwd", "https://a:b@example.com", "http://localhost", "http://127.0.0.1", "http://[::1]", "http://169.254.169.254", "https://example.com:22", "http://2130706433", "http://foo.local", "http://224.0.0.1", "http://[ff02::1]", "http://[fec0::1]"]:
             with self.subTest(url=url), self.assertRaises(ResearchError):
                 normalize_url(url)
+
+    def test_oversized_response_is_rejected_while_streaming(self):
+        from research import get_public, ResearchError
+        response = requests.Response()
+        response.status_code = 200
+        response.raw = io.BytesIO(b'x' * 2_000_001)
+        response.headers['Content-Type'] = 'text/html'
+        with patch('research.resolve_public', return_value=['93.184.216.34']), patch('research.requests.Session.get', return_value=response):
+            with self.assertRaisesRegex(ResearchError, 'size'):
+                get_public('https://example.com/')
 
     def test_dns_rejects_a_mixed_public_private_answer(self):
         from research import resolve_public, ResearchError
@@ -75,3 +85,22 @@ class ResearchTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as folder, patch("research.get_public", side_effect=fetch):
                 with self.assertRaisesRegex(ResearchError, "official source|source text"):
                     fetch_pages("example.com", "P", data_dir=folder)
+
+    def test_security_challenge_is_not_accepted_as_company_evidence(self):
+        from research import fetch_pages, ResearchError
+        html = '<title>Security check</title><h1>Verify you are human</h1><p>' + 'Please enable JavaScript to continue. ' * 20 + '</p>'
+        def fetch(url, **kwargs):
+            return (url, "", 404) if url.endswith("robots.txt") else (url, html, 200)
+        with tempfile.TemporaryDirectory() as folder, patch("research.get_public", side_effect=fetch), self.assertRaisesRegex(ResearchError, "security|challenge"):
+            fetch_pages("example.com", "P", data_dir=folder)
+
+    def test_pasted_source_stays_labeled_and_total_text_is_bounded(self):
+        from research import fetch_pages
+        html = '<h1>Products</h1><p>' + 'Retail inventory tools. ' * 400 + '</p><a href="/products">Products</a><a href="/about">About</a>'
+        def fetch(url, **kwargs):
+            return (url, "", 404) if url.endswith("robots.txt") else (url, html, 200)
+        with tempfile.TemporaryDirectory() as folder, patch("research.get_public", side_effect=fetch):
+            result = fetch_pages("example.com", "S", pasted={"url": "https://example.com/services", "text": "Actual source excerpt. " * 300}, data_dir=folder)
+        self.assertLessEqual(sum(len(s['text']) for s in result['sources']), 12000)
+        self.assertEqual(result['sources'][-1]['origin'], 'user-provided, not fetched')
+        self.assertIsNone(result['sources'][-1]['fetched_at'])

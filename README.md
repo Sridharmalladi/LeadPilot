@@ -1,0 +1,63 @@
+# LeadPilot
+
+A small native macOS application that turns two real company websites into a source-backed B2B sales briefing. This is an independent interview prototype.
+
+Seller and prospect researchers make independent OpenRouter calls in parallel. Their results feed an opportunity finder, a sales writer and an evidence reviewer, each with its own instructions and model call. Python checks the response shapes and source IDs. Claims reviewed, warnings, actual durations and source snapshots stay inspectable. Email is a draft; the app never sends it.
+
+## Run on this Mac
+
+Open `dist/LeadPilot.app`. It is a native arm64 bundle for macOS 14 or later, built and ad-hoc signed on this Mac. No Python installation is needed to run the bundle. It is not notarized for distribution to other Macs.
+
+For a live analysis, open Settings, enter your OpenRouter key and test the selected model. The key is session-only. The tested default is `openai/gpt-4.1-mini`; availability and prices can change, and calls consume credits. Reports contain no key. Use Interface.ai as seller and Ally.com as prospect for the rehearsed banking example.
+
+Choose **Load saved report** to open a genuine recorded run without a key or network. Reports and original website snapshots live under:
+
+```text
+~/Library/Application Support/LeadPilot/reports/
+~/Library/Application Support/LeadPilot/cache/
+```
+
+Source development also reads this project's ignored `.env`. Copy `.env.example` to `.env` and put your key only in `.env`. The packaged app reads an optional `.env` in its Application Support directory instead; the project file is never bundled. Environment variables override files. Settings always works without either file.
+
+## Develop and test
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python app.py
+bash build_mac.sh
+open dist/LeadPilot.app
+```
+
+Use native Apple Silicon Python 3.11 or 3.12. Pinned dependencies were installed and tested together on Python 3.12.13 / macOS 26.5.2 arm64. The build script runs the test suite before packaging and checks architecture and the bundle signature. Resources resolve from the bundle, and all runtime writes go outside it.
+
+To open a particular recorded run directly:
+
+```bash
+open dist/LeadPilot.app --args --replay "/absolute/path/to/run.json"
+```
+
+## Files
+
+| File | Responsibility |
+| --- | --- |
+| `app.py` | Qt window, background worker, activity signals, copy/export, source inspection and replay |
+| `research.py` | Public URL validation, pinned public DNS connections, robots checks, bounded fetching and HTML parsing |
+| `agents.py` | Five prompts/calls, parallel research, dependent stages, JSON validation and citation checks |
+| `storage.py` | Atomic JSON, complete-report validation, credential rejection and safe HTML/Markdown rendering |
+| `config.py` | Explicit `.env` location and environment/session settings |
+| `style.qss` | Local system-font, off-white and teal styling |
+| `tests/` | Deterministic unittest coverage; synthetic fixtures are tests only |
+| `build_mac.sh` | Native arm64 PyInstaller bundle and verification |
+| `DEMO.md` | Actual run results, checkpoint hashes and interview rehearsal |
+
+## Collection and reliability
+
+The collector requests a homepage plus up to two relevant same-domain pages. You can assign at most two extra official public URLs to either company. It retains at most about 12,000 characters per company, strips clutter and personal contact patterns, checks robots.txt, and limits bytes, redirects and network timeouts. Use sites whose terms permit this limited research. No logins, browser bypass, search API, mass crawl or private pages are involved.
+
+Local/private addresses, userinfo and non-HTTP(S) URLs are rejected. Every redirect is revalidated. Website connections use a validated public IP while retaining the original TLS name, preventing DNS rebinding between validation and connection. Browser-only security pages are rejected as company evidence. For blocked or sparse sites, supply another official URL or actual pasted source text with its URL. Pasted material is visibly labeled **user-provided, not fetched**.
+
+Cache reuse is opt-in and visibly records original fetch dates. Live mode always makes real model calls. Replay renders the actual five stored outputs without fake activity. A failed run never replaces the last completed report. HTTP 401/402/429, timeouts, provider failures, malformed JSON and unknown source IDs produce useful errors, with at most one retry for transient API failures.
+
+Model review is fallible. A source ID establishes traceability, not factual entailment. Validate hypotheses in discovery and inspect the collected evidence. Saved reports are local records, not cryptographically authenticated artifacts. Public website text and reports are deliberately excluded from Git.
