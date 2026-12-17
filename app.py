@@ -13,14 +13,16 @@ from PySide6.QtWidgets import (
     QPlainTextEdit, QTabWidget, QScrollArea,
 )
 from agents import ROLES, run_pipeline, test_connection
-from config import load_settings
+from config import load_settings, save_settings
+from company_input import CompanyInput
+from companies import COMPANIES, domain, suggestions, remember
 from research import fetch_pages, normalize_url, resolve_public
 from storage import application_dir, load_report, report_markdown, save_report
 from urllib.parse import urlsplit
 from presentation import STAGES
 from ui_components import AgentFlow, StageView, logo_icon
 
-AGENT_NAMES = ["Seller research", "Prospect research", "Opportunity finder", "Sales writer", "Reviewer"]
+AGENT_NAMES = [STAGES[r][0] for r in ROLES]
 
 
 class Worker(QThread):
@@ -66,7 +68,7 @@ class SettingsDialog(QDialog):
         self.setWindowTitle("LeadPilot settings")
         self.setMinimumWidth(480)
         layout = QVBoxLayout(self)
-        self.description = QLabel("Your key stays in this session. Model calls may consume OpenRouter credits.")
+        self.description = QLabel("Your key is saved in a private local file on this Mac. Model calls may consume OpenRouter credits.")
         self.description.setWordWrap(True)
         layout.addWidget(self.description)
         form = QFormLayout()
@@ -140,19 +142,15 @@ class MainWindow(QMainWindow):
         title.setObjectName("title")
         header.addWidget(title)
         header.addStretch()
-        self.motion_check = QCheckBox('Animate workflow')
-        self.motion_check.setChecked(True)
-        self.motion_check.setToolTip('Motion reflects real running work only. Turn off for reduced motion.')
-        header.addWidget(self.motion_check)
         settings = QPushButton("Settings")
         settings.clicked.connect(self.open_settings)
         header.addWidget(settings)
         layout.addLayout(header)
         fields = QHBoxLayout()
-        self.seller_field = QLineEdit()
-        self.seller_field.setPlaceholderText("interface.ai")
-        self.prospect_field = QLineEdit()
-        self.prospect_field.setPlaceholderText("www.ally.com")
+        self.seller_field = CompanyInput(seller=True)
+        self.seller_field.setPlaceholderText("Search AI/software companies or enter a URL")
+        self.prospect_field = CompanyInput(seller=False)
+        self.prospect_field.setPlaceholderText("Search potential software clients or enter a URL")
         for label, field in [("Seller website", self.seller_field), ("Prospect website", self.prospect_field)]:
             column = QVBoxLayout()
             caption = QLabel(label)
@@ -160,6 +158,11 @@ class MainWindow(QMainWindow):
             column.addWidget(caption)
             column.addWidget(field)
             fields.addLayout(column)
+        self.seller_field.counterpart = self.prospect_field.text
+        self.prospect_field.counterpart = self.seller_field.text
+        self.swap_button = QPushButton('Swap')
+        self.swap_button.clicked.connect(self.swap_companies)
+        fields.addWidget(self.swap_button)
         layout.addLayout(fields)
         self.extras_box = QPushButton("Additional sources and selling context")
         self.extras_box.setCheckable(True)
@@ -215,9 +218,12 @@ class MainWindow(QMainWindow):
         self.load_button.clicked.connect(self.choose_report)
         buttons.addWidget(self.analyze_button)
         buttons.addWidget(self.load_button)
+        self.match_button = QPushButton('Suggest match')
+        self.match_button.clicked.connect(self.suggest_match)
+        buttons.addWidget(self.match_button)
         buttons.addStretch()
         layout.addLayout(buttons)
-        self.mode_label = QLabel("Live analysis · Public company sources · Five agent calls")
+        self.mode_label = QLabel("Live analysis · Public company sources · Six agent calls")
         self.mode_label.setWordWrap(True)
         layout.addWidget(self.mode_label)
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -236,15 +242,11 @@ class MainWindow(QMainWindow):
         self.flow = AgentFlow()
         self.extras_box.toggled.connect(self.update_flow_visibility)
         self.flow.selected.connect(self.select_stage)
-        self.motion_check.toggled.connect(self.flow.set_motion_enabled)
         workspace_layout.addWidget(self.flow)
-        self.summary_view = StageView()
-        self.report_view = StageView(detailed=True)
+        self.summary_view = StageView(detailed=True)
         self.summary_view.source_clicked.connect(self.inspect_source)
-        self.report_view.source_clicked.connect(self.inspect_source)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.summary_view, "Summary")
-        self.tabs.addTab(self.report_view, "Briefing")
         self.agent_output = QPlainTextEdit()
         self.agent_output.setReadOnly(True)
         self.agent_output.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
@@ -270,8 +272,6 @@ class MainWindow(QMainWindow):
         self.save_button.clicked.connect(self.export_report)
         self.agent_list.currentRowChanged.connect(self.inspect_agent)
         self.agent_list.itemClicked.connect(lambda: setattr(self, 'follow_live', False))
-        self.seller_field.returnPressed.connect(self.start_analysis)
-        self.prospect_field.returnPressed.connect(self.start_analysis)
         footer.addWidget(self.copy_button)
         footer.addWidget(self.save_button)
         layout.addLayout(footer)
@@ -290,7 +290,34 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             self.api_key = dialog.key_field.text().strip()
             self.model = dialog.model_field.text().strip()
-            self.status_label.setText("Settings updated for this session. Calls may consume credits.")
+            try:
+                save_settings(self.api_key, self.model)
+                self.status_label.setText('Settings saved locally. Calls may consume credits.')
+            except (ValueError, OSError) as error:
+                self.status_label.setText('Could not persist settings: ' + str(error))
+
+    def swap_companies(self):
+        seller, prospect = self.seller_field.text(), self.prospect_field.text()
+        self.seller_field.setText(prospect)
+        self.prospect_field.setText(seller)
+
+    def suggest_match(self):
+        seller, prospect = self.seller_field.text().strip(), self.prospect_field.text().strip()
+        if seller and prospect:
+            self.prospect_field.setFocus()
+            self.prospect_field.refresh(browse=True)
+            return
+        if not seller and not prospect:
+            self.seller_field.setText('https://posthog.com/')
+            seller = self.seller_field.text()
+        known = any(c['domain'] == domain(seller or prospect) for c in COMPANIES)
+        if not known:
+            self.status_label.setText('Choose a directory company for offline matching, or analyze your custom URL directly.')
+            return
+        rows = suggestions('', seller or prospect, seller=not bool(seller))
+        if rows:
+            (self.prospect_field if seller else self.seller_field).setText(rows[0]['url'])
+            self.status_label.setText('Suggested category fit only; validate needs during analysis and discovery.')
 
     def analysis_options(self):
         extras = []
@@ -320,6 +347,8 @@ class MainWindow(QMainWindow):
         self.view_warnings = []
         self.follow_live = True
         self.running_agents = {}
+        for index in range(len(ROLES)):
+            self.agent_list.item(index).setHidden(False)
         self.flow.reset()
         self.refresh_views()
         self.tabs.setCurrentIndex(0)
@@ -338,7 +367,7 @@ class MainWindow(QMainWindow):
         self.worker.start()
 
     def set_busy(self, busy):
-        for control in (self.analyze_button, self.load_button, self.seller_field, self.prospect_field, self.extras_box, self.extras_scroll):
+        for control in (self.analyze_button, self.load_button, self.seller_field, self.prospect_field, self.extras_box, self.extras_scroll, self.swap_button, self.match_button):
             control.setEnabled(not busy)
 
     def update_progress(self, role, status, elapsed, output):
@@ -381,7 +410,7 @@ class MainWindow(QMainWindow):
             self.view_warnings = warnings
         role = ROLES[max(0, self.agent_list.currentRow())]
         sources = [s for s in self.current_sources if s['id'].startswith('S' if role == 'seller' else 'P')] if role in ('seller', 'prospect') else self.current_sources
-        for view in (self.summary_view, self.report_view):
+        for view in (self.summary_view,):
             status = 'collecting' if self.flow.collection_running else self.flow.states[role]
             view.set_outputs(self.outputs, sources, self.view_warnings, self.view_completed, role, status)
 
@@ -402,17 +431,26 @@ class MainWindow(QMainWindow):
         self.outputs = report["agents"].copy()
         self.current_sources = report['sources']
         self.running_agents = {}
+        self.agent_list.setCurrentRow(0)
         self.flow.reset(recorded=replay)
+        if 'auditor' not in self.outputs:
+            self.flow.states.pop('auditor', None)
         if not replay:
             for role in ROLES:
                 self.flow.set_state(role, 'completed')
         self.refresh_views(completed=True, warnings=report['warnings'])
         self.previous_button.setVisible(False)
+        if not replay:
+            for field in (self.seller_field, self.prospect_field):
+                try: remember(field.text())
+                except OSError: pass
         self.tabs.setCurrentIndex(0)
         self.copy_button.setEnabled(True)
         self.save_button.setEnabled(True)
         for index, role in enumerate(ROLES):
-            self.agent_list.item(index).setText(AGENT_NAMES[index] + f"\n{'Recorded' if replay else 'Completed'} · {report['timings'][role]:.1f}s")
+            self.agent_list.item(index).setHidden(role not in self.outputs)
+            if role in self.outputs:
+                self.agent_list.item(index).setText(AGENT_NAMES[index] + f"\n{'Recorded' if replay else 'Completed'} · {report['timings'][role]:.1f}s")
         self.mode_label.setText(("Saved run — recorded on " if replay else "Live run completed on ") + report["completed_at"] + ("; no live agent calls." if replay else "; " + report["model"]))
         self.status_label.setText("Saved report opened offline." if replay else "Complete. Report and evidence saved locally.")
         if self.agent_list.currentRow() >= 0:
@@ -422,10 +460,10 @@ class MainWindow(QMainWindow):
         self.follow_live = False
         self.agent_list.setCurrentRow(index)
         role = ROLES[index]
-        if role in self.report_view.sections:
-            section = self.report_view.sections[role]
+        if role in self.summary_view.sections:
+            section = self.summary_view.sections[role]
             section.toggle.setChecked(True)
-            self.report_view.ensureWidgetVisible(section)
+            self.summary_view.ensureWidgetVisible(section)
 
     def inspect_agent(self, index):
         self.update_raw_output(index)

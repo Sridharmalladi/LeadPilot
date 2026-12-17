@@ -18,17 +18,13 @@ def logo_icon(size=256):
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor('#202d4a'))
     painter.drawRoundedRect(QRectF(3, 3, 94, 94), 24, 24)
-    painter.setPen(QPen(QColor('#a195ff'), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-    painter.drawLine(QPointF(26, 68), QPointF(47, 48))
-    painter.drawLine(QPointF(27, 32), QPointF(47, 48))
-    painter.setPen(QPen(QColor('#91b7ff'), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-    painter.drawLine(QPointF(47, 48), QPointF(74, 28))
-    painter.drawLine(QPointF(55, 28), QPointF(74, 28))
-    painter.drawLine(QPointF(74, 28), QPointF(74, 47))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor('#e4eaff'))
-    for x, y in ((26, 68), (27, 32)):
-        painter.drawEllipse(QPointF(x, y), 5, 5)
+    painter.setPen(QPen(QColor('#c5cede'), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    painter.drawLine(QPointF(28, 28), QPointF(28, 70))
+    painter.drawLine(QPointF(28, 70), QPointF(48, 70))
+    path = QPainterPath(QPointF(56, 70))
+    path.lineTo(56, 29); path.lineTo(68, 29)
+    path.cubicTo(86, 29, 86, 51, 68, 51); path.lineTo(56, 51)
+    painter.drawPath(path)
     painter.end()
     return QIcon(pixmap)
 
@@ -96,7 +92,7 @@ class StageView(QScrollArea):
         layout = QVBoxLayout(content)
         layout.setContentsMargins(18, 18, 18, 18)
         layout.setSpacing(12)
-        heading = QLabel(STAGES[role][0] if role else ('Stage-by-stage briefing' if self.detailed else 'Run summary'))
+        heading = QLabel(STAGES[role][0] if role else 'Run summary')
         heading.setObjectName('sectionTitle')
         layout.addWidget(heading)
         if status == 'collecting' and role not in outputs:
@@ -106,7 +102,7 @@ class StageView(QScrollArea):
         elif role and role not in outputs:
             hint = QLabel((STAGES[role][1] if status == 'running' else status.capitalize()) + ' · No output received from this agent yet.')
         else:
-            hint = QLabel(('Detailed output · Expand a section below' if self.detailed else 'Concise conclusion · Extracted from this agent’s output') + ('' if completed else '\nLive stage result · final review pending'))
+            hint = QLabel(('Concise conclusion · Expand findings and evidence below') + ('' if completed else '\nLive stage result · final review pending'))
         hint.setObjectName('muted')
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -117,7 +113,7 @@ class StageView(QScrollArea):
             output = outputs.get(stage)
             if output is None:
                 continue
-            details = stage_sections(stage, output)
+            details = stage_sections(stage, output, sources)
             if not self.detailed:
                 details = details[:2]
             section = FoldSection('Conclusion' if role else title, stage_summary(stage, output), details[:1] if role and self.detailed else details, ids)
@@ -127,7 +123,7 @@ class StageView(QScrollArea):
             layout.addWidget(section)
         self.extra_sections = []
         if role and role in outputs and self.detailed:
-            for title, paragraphs in stage_sections(role, outputs[role]):
+            for title, paragraphs in stage_sections(role, outputs[role], sources):
                 section = FoldSection(title, short_text(paragraphs[0], 18) if paragraphs else 'No items listed.', [(title, paragraphs)], ids)
                 section.source_clicked.connect(self.source_clicked.emit)
                 section.toggle.setChecked(self.expanded_states.get((role, title), False))
@@ -200,14 +196,15 @@ class AgentFlow(QWidget):
 
     def positions(self):
         width = self.width()
-        return [QPointF(70, 35), QPointF(70, 100), QPointF(width * .40, 68), QPointF(width * .65, 68), QPointF(width - 70, 68)]
+        count = len(self.states)
+        return [QPointF(50, 35), QPointF(50, 100)] + [QPointF(155+(width-210)*i/(count-3), 68) for i in range(count-2)]
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         points = self.positions()
-        roles = list(STAGES)
-        for first, last in self.edges:
+        roles = list(self.states)
+        for first, last in [(0, 2), (1, 2)] + [(i, i+1) for i in range(2, len(roles)-1)]:
             path = QPainterPath(points[first])
             middle = (points[first].x() + points[last].x()) / 2
             path.cubicTo(QPointF(middle, points[first].y()), QPointF(middle, points[last].y()), points[last])
@@ -232,13 +229,13 @@ class AgentFlow(QWidget):
             symbol = '✓' if state in ('completed', 'recorded') else ('!' if state == 'failed' else str(index+1))
             painter.drawText(QRectF(point.x()-14, point.y()-14, 28, 28), Qt.AlignmentFlag.AlignCenter, symbol)
             painter.setPen(QColor('#dce5f8'))
-            label = ['Seller', 'Prospect', 'Opportunities', 'Writer', 'Reviewer'][index]
+            label = {'seller':'Seller', 'prospect':'Prospect', 'opportunities':'Matches', 'auditor':'Audit', 'writer':'Writer', 'reviewer':'Reviewer'}[role]
             painter.drawText(QRectF(point.x()-65, point.y()+20, 130, 22), Qt.AlignmentFlag.AlignCenter, label)
         painter.end()
 
     def mousePressEvent(self, event):
         for index, point in enumerate(self.positions()):
             if math.hypot(event.position().x()-point.x(), event.position().y()-point.y()) < 26:
-                self.selected.emit(index)
+                self.selected.emit(list(STAGES).index(list(self.states)[index]))
                 return
         super().mousePressEvent(event)

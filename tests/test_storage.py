@@ -8,8 +8,8 @@ from fixtures import OUTPUTS, SOURCES, DRAFT
 
 def sample_report():
     return {"schema_version": 1, "started_at": "2026-12-16T12:00:00+00:00", "completed_at": "2026-12-16T12:01:00+00:00",
-            "model": "test/model", "sources": copy.deepcopy(SOURCES), "agents": copy.deepcopy(OUTPUTS),
-            "timings": {role: 1.2 for role in OUTPUTS}, "report": copy.deepcopy(DRAFT), "warnings": [],
+            "model": "test/model", "sources": copy.deepcopy(SOURCES), "agents": {k: copy.deepcopy(v) for k,v in OUTPUTS.items() if k != "auditor"},
+            "timings": {role: 1.2 for role in OUTPUTS if role != "auditor"}, "report": copy.deepcopy(DRAFT), "warnings": [],
             "user_supplied_selling_context": ""}
 
 

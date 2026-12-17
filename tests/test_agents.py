@@ -27,8 +27,10 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(received["writer"]["opportunities"], OUTPUTS["opportunities"])
         self.assertEqual(received["reviewer"]["draft"], OUTPUTS["writer"])
         self.assertEqual(received["reviewer"]["sources"], SOURCES)
+        self.assertEqual(received["writer"]["audit"], OUTPUTS["auditor"])
+        self.assertEqual(received["reviewer"]["audit"], OUTPUTS["auditor"])
         self.assertNotIn("secret-never-save", json.dumps(result))
-        self.assertEqual(sum(event[1] == "completed" for event in events), 5)
+        self.assertEqual(sum(event[1] == "completed" for event in events), 6)
 
     def test_bad_types_and_unknown_citations_are_rejected(self):
         from agents import validate_output, AgentError

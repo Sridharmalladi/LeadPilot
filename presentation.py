@@ -1,11 +1,13 @@
 """Readable views derived from recorded outputs. No model calls or data changes."""
 import html
 import re
+from evidence import resolve_evidence
 
 STAGES = {
     'seller': ('Seller research', 'Researching seller'),
     'prospect': ('Prospect research', 'Researching prospect'),
     'opportunities': ('Opportunity finder', 'Matching evidence'),
+    'auditor': ('Evidence auditor', 'Auditing source evidence'),
     'writer': ('Sales writer', 'Formulating draft'),
     'reviewer': ('Reviewer', 'Checking claims'),
 }
@@ -26,6 +28,9 @@ def stage_summary(role, output):
             return 'No useful match established from the collected evidence.'
         hypotheses = sum(item['status'] == 'hypothesis to validate' for item in items)
         return short_text(f"{len(items)} potential matches; {hypotheses} hypotheses to validate. " + '; '.join(item['title'] for item in items))
+    if role == 'auditor':
+        flagged = sum(c['verdict'] != 'supported' for c in output['checks'])
+        return f"{len(output['checks'])} claims audited; {flagged} require correction or qualification. Exact source quotes are available below."
     if role == 'writer':
         return short_text(output['meeting_brief'])
     checks = output['checks']
@@ -46,7 +51,7 @@ def draft_sections(draft):
             ('Evidence', [citations(draft['source_ids']) or 'No sources cited.'])]
 
 
-def stage_sections(role, output):
+def stage_sections(role, output, sources=()):
     if role in ('seller', 'prospect'):
         field = 'capabilities' if role == 'seller' else 'business_signals'
         return [('Company', [output['company']]), ('Research summary', [output['summary']]),
@@ -59,6 +64,8 @@ def stage_sections(role, output):
             sections.append((item['title'], [item['status'], 'Seller: ' + item['seller_capability'],
                             'Prospect: ' + item['prospect_signal'], item['rationale'], citations(item['source_ids'])]))
         return sections or [('Conclusion', ['No useful match established from the collected evidence.'])]
+    if role == 'auditor':
+        return [(c['verdict'].capitalize() + ': ' + c['claim'], [c['reason']] + [resolve_evidence(e, sources) + ' [' + e['source_id'] + ']' for e in c['evidence']]) for c in output['checks']] + [('Warnings', output['warnings'])]
     if role == 'writer':
         return draft_sections(output)
     checks = [('Flagged: ' if not c['supported'] else 'Supported by cited source: ') + c['claim'] + '\n' + c['reason'] + ' ' + citations(c['source_ids']) for c in output['checks']]

@@ -11,3 +11,5 @@ OUTPUTS = {
     "writer": DRAFT,
     "reviewer": {"checks": [{"claim": "Seller provides inventory software", "supported": True, "reason": "Documented on seller page", "source_ids": ["S1"]}], "revised_report": DRAFT, "warnings": []},
 }
+
+OUTPUTS['auditor'] = {'checks': [{'claim': 'Seller provides inventory software', 'verdict': 'supported', 'reason': 'Direct evidence', 'evidence': [{'source_id': 'S1', 'quote': 'Seller provides inventory software.'}]}], 'warnings': []}

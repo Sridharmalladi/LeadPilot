@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import html
+from evidence import resolve_evidence
 import math
 import re
 from datetime import datetime, timezone
@@ -44,12 +45,13 @@ def validate_report(report):
     from agents import ROLES, validate_output
     from research import normalize_url
     fields = {"schema_version", "started_at", "completed_at", "model", "sources", "agents", "timings", "report", "warnings", "user_supplied_selling_context"}
-    if not isinstance(report, dict) or set(report) != fields or report["schema_version"] != 1:
+    if not isinstance(report, dict) or set(report) != fields or report["schema_version"] not in (1, 2):
         raise ValueError("This is not a complete LeadPilot report (schema version 1).")
     for field in ("started_at", "completed_at"):
         datetime.fromisoformat(report[field])
-    if set(report["agents"]) != set(ROLES) or set(report["timings"]) != set(ROLES):
-        raise ValueError("A saved run must contain all five actual agent outputs and timings.")
+    roles = tuple(r for r in ROLES if r != "auditor") if report["schema_version"] == 1 else ROLES
+    if set(report["agents"]) != set(roles) or set(report["timings"]) != set(roles):
+        raise ValueError("A saved run must contain all required actual agent outputs and timings.")
     if not isinstance(report["sources"], list) or not report["sources"]:
         raise ValueError("Source snapshots are missing.")
     ids = set()
@@ -64,7 +66,7 @@ def validate_report(report):
             datetime.fromisoformat(source["fetched_at"])
         elif source["origin"] != "user-provided, not fetched":
             raise ValueError("Unknown source provenance.")
-    for role in ROLES:
+    for role in roles:
         subset = [s for s in report["sources"] if s["id"].startswith("S" if role == "seller" else "P")] if role in ("seller", "prospect") else report["sources"]
         validate_output(role, report["agents"][role], subset)
         timing = report["timings"][role]
@@ -123,6 +125,9 @@ def report_sections(report):
         sections.append(("Opportunities", ["No sufficiently useful match was identified in the collected evidence."]))
     sections.extend([("Meeting brief", [draft["meeting_brief"]]), ("Discovery questions", draft["discovery_questions"]),
                      ("30-second pitch", [draft["pitch"]]), ("Email draft", ["Subject: " + draft["email_subject"], draft["email_body"]])])
+    if "auditor" in agents:
+        audit_checks = [c["verdict"] + ": " + c["claim"] + " — " + c["reason"] + " " + " ".join(resolve_evidence(e, report["sources"]) + " [" + e["source_id"] + "]" for e in c["evidence"]) for c in agents["auditor"]["checks"]]
+        sections.append(("Evidence audit", audit_checks))
     checks = []
     for check in agents["reviewer"]["checks"]:
         checks.append(("Supported: " if check["supported"] else "Flagged: ") + check["claim"] + " — " + check["reason"] + " " + " ".join("[" + s + "]" for s in check["source_ids"]))

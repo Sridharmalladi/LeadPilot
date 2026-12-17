@@ -1,3 +1,23 @@
+# Current software-focused workflow
+
+The current app has two per-agent tabs: **Summary** (with expandable findings/evidence) and **Agent output**. The animation checkbox and Briefing tab have been removed. Animation automatically follows actual running work, and replay is stationary. The new LP monogram is shared by the header and Mac icon.
+
+Both website fields offer offline suggestions from 20 AI/software companies. Type a name/domain, select with arrows and Enter, use Swap, or choose Suggest match. Matching is many-to-many category relevance, not proof of purchasing needs. Custom public URLs remain supported. Suggestions never invoke a model or start analysis automatically.
+
+The packaged app automatically loads its owner-only local `.env` in Application Support. Settings persists updates there. The key is excluded from the app bundle, reports, logs and Git.
+
+The sixth agent is an evidence auditor between opportunities and writing. It selects numbered excerpts generated from the actual snapshots; Python resolves them to exact quotations and rejects unknown excerpt/source IDs. The writer and reviewer both receive the audit. Raw model verdicts/references are preserved. Earlier rehearsals with model-written quotations failed strict validation; no invalid run was saved as complete. Selecting exact excerpts resolved that failure mode. This establishes quotation traceability, not semantic correctness or a measured accuracy improvement.
+
+Validation: 34 deterministic tests pass, covering matching, recents, keyboard URL selection, six-call dependencies, exact evidence validation, private key-file permissions and schema 1/2 report replay. Native UI controls and the two-tab layout were inspected. Old five-agent reports remain unchanged and replay without an invented auditor.
+
+New genuine schema 2 live reports: Slack → Automattic, `2026-12-17T06-49-27+00-00.json` in Application Support/reports, with 18 audit checks. Model-stage durations: seller 13.67s, prospect 5.78s (parallel), opportunities 5.96s, auditor 25.43s, writer 7.53s, reviewer 24.49s. Cached snapshots retain their original collection dates and are visibly labeled.
+
+PostHog → Linear also completed successfully: `2026-12-17T06-50-28+00-00.json`, with 16 audit checks. Both runs passed quotation/source validation and completed the writer and final reviewer. These are independent software-company research runs, not asserted customer relationships.
+
+The historical rehearsal notes below describe earlier releases; use the current software-focused workflow above for the interview.
+
+---
+
 # Interview rehearsal
 
 ## Dark interface update

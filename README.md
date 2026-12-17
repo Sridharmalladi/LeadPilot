@@ -2,15 +2,15 @@
 
 A small native macOS application that turns two real company websites into a source-backed B2B sales briefing. This is an independent interview prototype.
 
-Seller and prospect researchers make independent OpenRouter calls in parallel. Their results feed an opportunity finder, a sales writer and an evidence reviewer, each with its own instructions and model call. Python checks the response shapes and source IDs. Claims reviewed, warnings, actual durations and source snapshots stay inspectable. Email is a draft; the app never sends it.
+Seller and prospect researchers make independent OpenRouter calls in parallel. Their results feed an opportunity finder, an evidence auditor, a sales writer and a final reviewer, each with its own instructions and model call. Python checks the response shapes and source IDs. Claims reviewed, warnings, actual durations and source snapshots stay inspectable. Email is a draft; the app never sends it.
 
 ## Run on this Mac
 
 Open `dist/LeadPilot.app`. It is a native arm64 bundle for macOS 14 or later, built and ad-hoc signed on this Mac. No Python installation is needed to run the bundle. It is not notarized for distribution to other Macs.
 
-For a live analysis, open Settings, enter your OpenRouter key and test the selected model. The key is session-only. The tested default is `openai/gpt-4.1-mini`; availability and prices can change, and calls consume credits. Reports contain no key. Use Interface.ai as seller and Ally.com as prospect for the rehearsed banking example.
+For a live analysis, open Settings, enter your OpenRouter key and test the selected model. Settings saves the key in a local owner-only `.env` file, loaded automatically on later launches. The tested default is `openai/gpt-4.1-mini`; availability and prices can change, and calls consume credits. Reports contain no key. Use Slack → Automattic or PostHog → Linear for software-focused research.
 
-Select an agent in the left list, then use **Summary**, **Briefing**, or **Agent output**. All three tabs follow that agent: one short extractive conclusion, expandable readable details, and unchanged raw JSON. Live outputs appear as each agent completes. The dark workflow graph animates real running calls and stays stationary in saved replay; turn off **Animate workflow** for reduced motion. At smaller window heights the graph hides to keep the content readable.
+Select an agent in the left list, then use **Summary** or **Agent output**. Both tabs follow that agent: an extractive conclusion with expandable findings and evidence, and unchanged raw JSON. Live outputs appear as each agent completes. The dark workflow graph animates real running calls and stays stationary in saved replay; there is no animation checkbox. At smaller window heights the graph hides to keep the content readable.
 
 Choose **Load saved report** to open a genuine recorded run without a key or network. Reports and original website snapshots live under:
 
@@ -46,7 +46,7 @@ open dist/LeadPilot.app --args --replay "/absolute/path/to/run.json"
 | --- | --- |
 | `app.py` | Qt window, background worker, activity signals, copy/export, source inspection and replay |
 | `research.py` | Public URL validation, pinned public DNS connections, robots checks, bounded fetching and HTML parsing |
-| `agents.py` | Five prompts/calls, parallel research, dependent stages, JSON validation and citation checks |
+| `agents.py` | Six prompts/calls, parallel research, dependent stages, JSON validation and citation checks |
 | `storage.py` | Atomic JSON, complete-report validation, credential rejection and safe HTML/Markdown rendering |
 | `config.py` | Explicit `.env` location and environment/session settings |
 | `presentation.py` | Extractive summaries and readable details from each actual agent output; no extra model calls |
@@ -63,6 +63,14 @@ The collector requests a homepage plus up to two relevant same-domain pages. You
 
 Local/private addresses, userinfo and non-HTTP(S) URLs are rejected. Every redirect is revalidated. Website connections use a validated public IP while retaining the original TLS name, preventing DNS rebinding between validation and connection. Browser-only security pages are rejected as company evidence. For blocked or sparse sites, supply another official URL or actual pasted source text with its URL. Pasted material is visibly labeled **user-provided, not fetched**.
 
-Cache reuse is opt-in and visibly records original fetch dates. Live mode always makes real model calls. Replay renders the actual five stored outputs without fake activity. A failed run never replaces the last completed report. HTTP 401/402/429, timeouts, provider failures, malformed JSON and unknown source IDs produce useful errors, with at most one retry for transient API failures.
+Cache reuse is opt-in and visibly records original fetch dates. Live mode always makes real model calls. Replay renders the actual six stored outputs without fake activity. A failed run never replaces the last completed report. HTTP 401/402/429, timeouts, provider failures, malformed JSON and unknown source IDs produce useful errors, with at most one retry for transient API failures.
 
 Model review is fallible. A source ID establishes traceability, not factual entailment. Validate hypotheses in discovery and inspect the collected evidence. Saved reports are local records, not cryptographically authenticated artifacts. Public website text and reports are deliberately excluded from Git.
+
+## Offline company matching and evidence audit
+
+Click either website field for up to eight suggestions from 20 AI/software companies, or filter by name/domain. Swap exchanges the inputs. Suggest match fills an empty counterpart; with both fields populated it offers alternatives without replacing them. Matches use category tags, never assert actual purchasing needs or customer relationships. Unknown public URLs remain usable manually. Typing and suggestions make no network/model calls. Only directory companies enter the local recent list. Official directory domains and broad categories were checked against their public homepages on December 17, 2026; access during analysis still depends on robots and site availability.
+
+The new evidence auditor runs after opportunities and before writing. It supplies verdicts with exact source quotations; Python rejects missing/invented evidence. Both writer and final reviewer receive the audit. This adds one model call and can still fail; it is not a truth guarantee. New reports use schema 2 and contain six actual outputs; schema 1 reports retain their five recorded stages.
+
+The packaged key lives at `~/Library/Application Support/LeadPilot/.env`, outside the bundle and Git. Environment values override local settings. The installer setup copies the existing project key only when the application key file is absent. Settings updates the local file with permissions 0600.

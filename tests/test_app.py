@@ -18,17 +18,53 @@ class WindowTests(unittest.TestCase):
         window = MainWindow()
         self.assertFalse(window.copy_button.isEnabled())
         self.assertFalse(window.save_button.isEnabled())
-        self.assertEqual(window.agent_list.count(), 5)
-        self.assertIn("Enter two company websites", window.report_view.toPlainText())
+        self.assertEqual(window.agent_list.count(), 6)
+        self.assertIn("Enter two company websites", window.summary_view.toPlainText())
         window.close()
 
-    def test_settings_key_is_masked_and_session_only(self):
+    def test_settings_key_is_masked_and_local(self):
         from app import SettingsDialog
         from PySide6.QtWidgets import QLineEdit
         dialog = SettingsDialog("", "test/model")
         self.assertEqual(dialog.key_field.echoMode(), QLineEdit.EchoMode.Password)
-        self.assertIn("session", dialog.description.text().lower())
+        self.assertIn("local file", dialog.description.text().lower())
         dialog.close()
+
+    def test_matching_swap_and_completion_do_not_analyze(self):
+        from app import MainWindow
+        from unittest.mock import patch
+        from companies import COMPANIES
+        window = MainWindow()
+        with patch('requests.post', side_effect=AssertionError('No model calls for suggestions')):
+            window.suggest_match()
+            self.assertEqual(window.seller_field.text(), 'https://posthog.com/')
+            self.assertTrue(window.prospect_field.text().startswith('https://'))
+            pair = (window.seller_field.text(), window.prospect_field.text())
+            window.swap_companies()
+            self.assertEqual((window.seller_field.text(), window.prospect_field.text()), pair[::-1])
+            window.seller_field.setText('https://www.slack.com')
+            window.prospect_field.clear(); window.suggest_match()
+            self.assertTrue(window.prospect_field.text())
+            window.seller_field.setText('http://localhost')
+            window.prospect_field.clear(); window.suggest_match()
+            self.assertFalse(window.prospect_field.text())
+        self.assertFalse(hasattr(window, 'motion_check'))
+        self.assertEqual(window.tabs.count(), 2)
+        window.close()
+
+    def test_keyboard_company_selection_inserts_url_without_running_agents(self):
+        from app import MainWindow
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        window = MainWindow(); window.show()
+        window.seller_field.refresh(browse=True)
+        menu = window.seller_field.menu
+        menu.popup().setCurrentIndex(menu.completionModel().index(0, 0))
+        QTest.keyClick(menu.popup(), Qt.Key.Key_Return)
+        QTest.qWait(20)
+        self.assertTrue(window.seller_field.text().startswith('https://'))
+        self.assertIsNone(window.worker)
+        window.close()
 
     def test_expanded_sources_scroll_instead_of_compressing_input_controls(self):
         from app import MainWindow
@@ -40,7 +76,7 @@ class WindowTests(unittest.TestCase):
         QTest.qWait(30)
         self.assertGreaterEqual(window.selling_context.height(), 30)
         self.assertGreater(window.extras_scroll.verticalScrollBar().maximum(), 0)
-        self.assertGreaterEqual(window.report_view.height(), 100)
+        self.assertGreaterEqual(window.summary_view.height(), 100)
         window.close()
 
     def test_replay_labels_recorded_outputs_and_copy_uses_revised_draft(self):
@@ -85,21 +121,21 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(window.analyze_button.isEnabled())
         window.close()
 
-    def test_three_views_update_live_and_preserve_raw_stage_output(self):
+    def test_two_views_update_live_and_preserve_raw_stage_output(self):
         from app import MainWindow
         from fixtures import OUTPUTS, SOURCES
         import json
         window = MainWindow()
-        self.assertEqual([window.tabs.tabText(i) for i in range(3)], ['Summary', 'Briefing', 'Agent output'])
+        self.assertEqual([window.tabs.tabText(i) for i in range(2)], ['Summary', 'Agent output'])
         window.update_progress('collection', 'running', 0, {'role': 'seller', 'sources': SOURCES[:1], 'cached': False})
         window.update_progress('seller', 'running', 0, None)
         self.assertTrue(window.flow.timer.isActive())
         window.update_progress('seller', 'completed', 1.2, OUTPUTS['seller'])
         self.assertIn('Inventory software', window.summary_view.toPlainText())
-        self.assertIn('Inventory software', window.report_view.toPlainText())
+        self.assertIn('Inventory software', window.summary_view.toPlainText())
         window.agent_list.setCurrentRow(0)
         self.assertEqual(json.loads(window.agent_output.toPlainText()), OUTPUTS['seller'])
-        section = window.report_view.sections['seller']
+        section = window.summary_view.sections['seller']
         section.toggle.setChecked(True)
         self.assertFalse(section.body.isHidden())
         section.toggle.setChecked(False)
@@ -112,10 +148,12 @@ class WindowTests(unittest.TestCase):
         window = MainWindow()
         window.display_report(sample_report(), replay=True)
         self.assertFalse(window.flow.timer.isActive())
-        for index, role in enumerate(sample_report()['agents']):
+        from agents import ROLES
+        for role in sample_report()['agents']:
+            index = ROLES.index(role)
             window.tabs.setCurrentIndex(0)
             window.agent_list.setCurrentRow(index)
-            self.assertEqual(set(window.report_view.sections), {role})
+            self.assertEqual(set(window.summary_view.sections), {role})
             self.assertEqual(set(window.summary_view.sections), {role})
             self.assertEqual(window.tabs.currentIndex(), 0)
         self.assertTrue(all(state == 'recorded' for state in window.flow.states.values()))
