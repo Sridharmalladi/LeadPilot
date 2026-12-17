@@ -27,3 +27,45 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(dialog.key_field.echoMode(), QLineEdit.EchoMode.Password)
         self.assertIn("session", dialog.description.text().lower())
         dialog.close()
+
+    def test_replay_labels_recorded_outputs_and_copy_uses_revised_draft(self):
+        from app import MainWindow
+        from test_storage import sample_report
+        window = MainWindow()
+        window.display_report(sample_report(), replay=True)
+        self.assertIn("no live agent calls", window.mode_label.text())
+        self.assertTrue(window.copy_button.isEnabled())
+        window.copy_draft()
+        self.assertIn("Inventory discussion", self.qt.clipboard().text())
+        window.agent_list.setCurrentRow(0)
+        self.assertIn("Inventory software", window.agent_output.toPlainText())
+        window.close()
+
+    def test_api_failure_keeps_event_loop_and_previous_report(self):
+        import threading
+        from unittest.mock import patch
+        from PySide6.QtTest import QTest
+        from app import MainWindow
+        from test_storage import sample_report
+        gate = threading.Event()
+        def fail(*args, **kwargs):
+            gate.wait(2)
+            raise ValueError("Provider unavailable")
+        window = MainWindow()
+        previous = sample_report()
+        window.display_report(previous, replay=True)
+        window.api_key = "test-session-key"
+        window.seller_field.setText("example.com")
+        window.prospect_field.setText("buyer.com")
+        with patch("app.collect_and_analyze", side_effect=fail):
+            window.start_analysis()
+            self.assertFalse(window.analyze_button.isEnabled())
+            QTest.qWait(30)
+            self.assertTrue(window.worker.isRunning())
+            gate.set()
+            window.worker.wait(3000)
+            QTest.qWait(30)
+        self.assertIs(window.report, previous)
+        self.assertIn("Provider unavailable", window.status_label.text())
+        self.assertTrue(window.analyze_button.isEnabled())
+        window.close()
