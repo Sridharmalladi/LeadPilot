@@ -2,35 +2,34 @@
 from urllib.parse import urlsplit
 from storage import application_dir, read_json, write_json
 
-# Offers and relevant software workflows, not asserted purchasing needs.
+# These directional matches are prospecting hypotheses, not customer relationships.
 _ROWS = [
-    ('Slack', 'slack.com', 'Collaboration', 'collaboration', 'development support'),
-    ('Notion', 'notion.so', 'Workspace software', 'collaboration', 'development support'),
-    ('Intercom', 'intercom.com', 'AI customer support', 'support', 'development analytics'),
-    ('Zendesk', 'zendesk.com', 'Customer service software', 'support', 'collaboration development'),
-    ('HubSpot', 'hubspot.com', 'CRM software', 'sales support', 'collaboration analytics'),
-    ('GitLab', 'gitlab.com', 'Developer platform', 'development', 'analytics support collaboration'),
-    ('GitHub', 'github.com', 'Developer platform', 'development', 'analytics support collaboration'),
-    ('Atlassian', 'atlassian.com', 'Team software', 'development collaboration', 'analytics support'),
-    ('Linear', 'linear.app', 'Product development', 'development', 'analytics support collaboration'),
-    ('Automattic', 'automattic.com', 'Publishing software', 'publishing', 'collaboration analytics support'),
-    ('Vercel', 'vercel.com', 'Web platform', 'infrastructure development', 'analytics support collaboration'),
-    ('Cloudflare', 'cloudflare.com', 'Cloud infrastructure', 'infrastructure', 'development analytics support'),
-    ('Render', 'render.com', 'Cloud platform', 'infrastructure', 'development analytics support'),
-    ('Supabase', 'supabase.com', 'Developer infrastructure', 'infrastructure development', 'analytics support'),
-    ('PostHog', 'posthog.com', 'Product analytics', 'analytics', 'development support collaboration'),
-    ('Sentry', 'sentry.io', 'Application monitoring', 'analytics development', 'infrastructure support'),
-    ('Retool', 'retool.com', 'Internal software tools', 'development', 'infrastructure support analytics'),
-    ('Cohere', 'cohere.com', 'Enterprise AI', 'ai', 'infrastructure analytics collaboration'),
-    ('Pinecone', 'pinecone.io', 'AI infrastructure', 'ai infrastructure', 'development support'),
-    ('Weaviate', 'weaviate.io', 'AI database', 'ai infrastructure', 'development support'),
+    ('Braintrust', 'https://www.braintrust.dev/', 'AI evaluation', 'seller'),
+    ('Langfuse', 'https://langfuse.com/', 'AI observability', 'seller'),
+    ('Modal', 'https://modal.com/', 'AI compute', 'seller'),
+    ('Unstructured', 'https://unstructured.io/', 'Document processing', 'seller'),
+    ('Gamma', 'https://gamma.app/', 'AI presentations', 'prospect'),
+    ('Perplexity', 'https://www.perplexity.ai/', 'AI research', 'prospect'),
+    ('Canva', 'https://www.canva.com/', 'AI design', 'prospect'),
+    ('Notion', 'https://www.notion.com/', 'AI workspace', 'prospect'),
 ]
-COMPANIES = [dict(name=n, url='https://'+d+'/', domain=d, category=c, offers=set(o.split()), workflows=set(w.split())) for n,d,c,o,w in _ROWS]
+COMPANIES = [dict(name=n, url=u, domain=urlsplit(u).hostname.removeprefix('www.'), category=c, role=r) for n,u,c,r in _ROWS]
+PAIRINGS = {
+    ('braintrust.dev', 'gamma.app'): 'Evaluate generated presentations',
+    ('braintrust.dev', 'perplexity.ai'): 'Evaluate AI research answers',
+    ('langfuse.com', 'perplexity.ai'): 'Trace research latency and model costs',
+    ('langfuse.com', 'notion.com'): 'Observe workspace-agent workflows',
+    ('modal.com', 'gamma.app'): 'Explore compute for AI content generation',
+    ('modal.com', 'canva.com'): 'Explore scalable image/video inference',
+    ('unstructured.io', 'notion.com'): 'Parse documents for enterprise search',
+    ('unstructured.io', 'canva.com'): 'Explore document ingestion for AI workflows',
+}
 
 
 def domain(value):
     try:
-        return (urlsplit(value if '://' in value else 'https://'+value).hostname or '').lower().removeprefix('www.')
+        host = (urlsplit(value if '://' in value else 'https://'+value).hostname or '').lower().removeprefix('www.').rstrip('.')
+        return 'notion.com' if host == 'notion.so' else host
     except ValueError:
         return ''
 
@@ -51,9 +50,18 @@ def remember(url, path=None):
 
 def suggestions(query='', counterpart='', seller=True, recents=()):
     needle = query.lower().strip().removeprefix('https://').removeprefix('http://').removeprefix('www.').rstrip('/')
-    other = next((c for c in COMPANIES if c['domain']==domain(counterpart)), None)
-    def score(company):
-        fit = len((company['offers'] & other['workflows']) if seller else (other['offers'] & company['workflows'])) if other else 0
-        recent = 20-list(recents).index(company['domain']) if company['domain'] in recents else 0
-        return (-fit, -recent, company['name'].lower())
-    return sorted([c for c in COMPANIES if (not needle or needle in c['name'].lower() or needle in c['domain']) and (not other or c!=other)], key=score)[:8]
+    other = domain(counterpart)
+    rows = []
+    for company in COMPANIES:
+        if company['role'] != ('seller' if seller else 'prospect'):
+            continue
+        if needle and needle not in company['name'].lower() and needle not in company['domain']:
+            continue
+        pair = (company['domain'], other) if seller else (other, company['domain'])
+        if counterpart.strip() and pair not in PAIRINGS:
+            continue
+        rows.append({**company, 'reason': PAIRINGS.get(pair, company['category'])})
+    def order(company):
+        recent = list(recents).index(company['domain']) if company['domain'] in recents else 20
+        return recent, company['name'].lower()
+    return sorted(rows, key=order)

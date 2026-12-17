@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from agents import ROLES, run_pipeline, test_connection
 from config import load_settings, save_settings
 from company_input import CompanyInput
-from companies import COMPANIES, domain, suggestions, remember
+from companies import COMPANIES, PAIRINGS, domain, suggestions, remember
 from research import fetch_pages, normalize_url, resolve_public
 from storage import application_dir, load_report, report_markdown, save_report
 from urllib.parse import urlsplit
@@ -160,6 +160,11 @@ class MainWindow(QMainWindow):
             fields.addLayout(column)
         self.seller_field.counterpart = self.prospect_field.text
         self.prospect_field.counterpart = self.seller_field.text
+        self.updating_selection = False
+        self.seller_field.company_selected.connect(lambda: self.on_company_selected(True))
+        self.prospect_field.company_selected.connect(lambda: self.on_company_selected(False))
+        self.seller_field.editingFinished.connect(lambda: self.on_company_selected(True, open_popup=False))
+        self.prospect_field.editingFinished.connect(lambda: self.on_company_selected(False, open_popup=False))
         self.swap_button = QPushButton('Swap')
         self.swap_button.clicked.connect(self.swap_companies)
         fields.addWidget(self.swap_button)
@@ -301,23 +306,42 @@ class MainWindow(QMainWindow):
         self.seller_field.setText(prospect)
         self.prospect_field.setText(seller)
 
+    def on_company_selected(self, seller, open_popup=True):
+        if self.updating_selection:
+            return
+        source, target = (self.seller_field, self.prospect_field) if seller else (self.prospect_field, self.seller_field)
+        company = next((c for c in COMPANIES if c['domain'] == domain(source.text()) and c['role'] == ('seller' if seller else 'prospect')), None)
+        if company is None:
+            target.refresh(browse=True, show=False)
+            return
+        self.updating_selection = True
+        try:
+            pair = (domain(source.text()), domain(target.text())) if seller else (domain(target.text()), domain(source.text()))
+            target_known = any(c['domain'] == domain(target.text()) for c in COMPANIES)
+            if target_known and pair not in PAIRINGS:
+                target.clear()
+            target.refresh(browse=True, show=False)
+            if target.text():
+                self.status_label.setText(PAIRINGS.get(pair, 'Manual pairing; fit has not been assessed.') + ' · Hypothesis to validate.')
+            else:
+                self.status_label.setText('Choose one of the two complementary companies. Fit is a hypothesis to validate.')
+                if open_popup:
+                    target.setFocus()
+                    target.refresh(browse=True)
+        finally:
+            self.updating_selection = False
+
     def suggest_match(self):
-        seller, prospect = self.seller_field.text().strip(), self.prospect_field.text().strip()
-        if seller and prospect:
-            self.prospect_field.setFocus()
-            self.prospect_field.refresh(browse=True)
+        if not self.seller_field.text().strip() and not self.prospect_field.text().strip():
+            self.seller_field.setText('https://www.braintrust.dev/')
+        seller = bool(self.seller_field.text().strip())
+        source, target = (self.seller_field, self.prospect_field) if seller else (self.prospect_field, self.seller_field)
+        if not suggestions('', source.text(), seller=not seller):
+            self.status_label.setText('No curated counterparts for this role. Enter a custom URL manually or choose a directory company.')
             return
-        if not seller and not prospect:
-            self.seller_field.setText('https://posthog.com/')
-            seller = self.seller_field.text()
-        known = any(c['domain'] == domain(seller or prospect) for c in COMPANIES)
-        if not known:
-            self.status_label.setText('Choose a directory company for offline matching, or analyze your custom URL directly.')
-            return
-        rows = suggestions('', seller or prospect, seller=not bool(seller))
-        if rows:
-            (self.prospect_field if seller else self.seller_field).setText(rows[0]['url'])
-            self.status_label.setText('Suggested category fit only; validate needs during analysis and discovery.')
+        self.on_company_selected(seller)
+        target.setFocus()
+        target.refresh(browse=True)
 
     def analysis_options(self):
         extras = []

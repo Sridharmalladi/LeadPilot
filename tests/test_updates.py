@@ -30,18 +30,27 @@ class UpdateTests(unittest.TestCase):
 
     def test_catalog_is_offline_many_to_many_and_recents_are_bounded(self):
         from companies import COMPANIES, suggestions, remember, load_recents
-        self.assertEqual(len(COMPANIES), 20)
-        self.assertEqual(suggestions('posthog')[0]['url'], 'https://posthog.com/')
-        matches = suggestions('', 'https://posthog.com/')
-        self.assertGreaterEqual(len(matches), 3)
-        self.assertNotIn('https://posthog.com/', [c['url'] for c in matches])
+        self.assertEqual({c['name'] for c in COMPANIES}, {'Braintrust','Langfuse','Modal','Unstructured','Gamma','Perplexity','Canva','Notion'})
+        expected = {'braintrust.dev': {'gamma.app','perplexity.ai'}, 'langfuse.com': {'perplexity.ai','notion.com'}, 'modal.com': {'gamma.app','canva.com'}, 'unstructured.io': {'notion.com','canva.com'}}
+        self.assertEqual(len(suggestions(seller=True)), 4)
+        self.assertEqual(len(suggestions(seller=False)), 4)
+        for seller, buyers in expected.items():
+            rows = suggestions('', seller, seller=False, recents=['modal.com','canva.com'])
+            self.assertEqual({r['domain'] for r in rows}, buyers)
+            self.assertTrue(all(r['reason'] for r in rows))
+        for buyer in {'gamma.app','perplexity.ai','canva.com','notion.com'}:
+            self.assertEqual({r['domain'] for r in suggestions('', buyer, seller=True)}, {s for s, bs in expected.items() if buyer in bs})
+        self.assertEqual(suggestions('canva', 'braintrust.dev', seller=False), [])
+        self.assertEqual(suggestions('', 'unknown.invalid'), [])
         self.assertEqual(suggestions('unknown.invalid'), [])
-        self.assertTrue(suggestions('', 'https://['))
+        self.assertEqual(suggestions('', 'https://['), [])
+        self.assertEqual(suggestions('braintrust')[0]['url'], 'https://www.braintrust.dev/')
+        self.assertEqual(suggestions('', 'https://www.notion.so/', seller=True), suggestions('', 'notion.com', seller=True))
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'recent.json'
-            remember('https://posthog.com/', path); remember('https://posthog.com/', path)
+            remember('https://www.braintrust.dev/', path); remember('https://www.braintrust.dev/', path)
             remember('https://bank.example/', path)
-            self.assertEqual(load_recents(path), ['posthog.com'])
+            self.assertEqual(load_recents(path), ['braintrust.dev'])
 
     def test_persistent_settings_have_private_permissions(self):
         from config import save_settings, load_settings

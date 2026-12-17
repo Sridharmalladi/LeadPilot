@@ -1,3 +1,15 @@
+# Curated matching update
+
+Current suggestions use eight companies and eight directional prospecting hypotheses: Braintrust → Gamma/Perplexity; Langfuse → Perplexity/Notion; Modal → Gamma/Canva; Unstructured → Notion/Canva. Choosing a seller opens exactly two prospects; choosing a prospect first offers exactly two sellers. Initial fields each show their four role-specific companies. There is no broad-tag fallback or unrelated recent-company injection.
+
+Suggest match starts with Braintrust and opens its two choices without selecting a prospect or calling a model. Changing a recognized company clears an incompatible curated counterpart while preserving manually entered custom URLs. Swapping is retained for manual analysis and does not assert that reversing a pair creates another curated fit.
+
+Validation: 34 tests pass, including the exact forward/reverse map, search and alias normalization, recent filtering, automatic opposite-field updates, stale-selection clearing, preservation of manual URLs, and keyboard selection through both dropdowns without starting analysis. Agents and saved-report formats are unchanged. No additional paid model rehearsal is needed for this offline-only matching change.
+
+Earlier release notes follow for historical reference.
+
+---
+
 # Current software-focused workflow
 
 The current app has two per-agent tabs: **Summary** (with expandable findings/evidence) and **Agent output**. The animation checkbox and Briefing tab have been removed. Animation automatically follows actual running work, and replay is stationary. The new LP monogram is shared by the header and Mac icon.

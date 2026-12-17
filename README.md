@@ -69,8 +69,19 @@ Model review is fallible. A source ID establishes traceability, not factual enta
 
 ## Offline company matching and evidence audit
 
-Click either website field for up to eight suggestions from 20 AI/software companies, or filter by name/domain. Swap exchanges the inputs. Suggest match fills an empty counterpart; with both fields populated it offers alternatives without replacing them. Matches use category tags, never assert actual purchasing needs or customer relationships. Unknown public URLs remain usable manually. Typing and suggestions make no network/model calls. Only directory companies enter the local recent list. Official directory domains and broad categories were checked against their public homepages on December 17, 2026; access during analysis still depends on robots and site availability.
+Click either website field for role-specific suggestions from eight curated AI/software companies, or filter by name/domain. Selecting either company opens only its two mapped counterparts; you choose the second company. Suggest match starts with Braintrust when both inputs are empty, then opens Gamma and Perplexity. An incompatible curated counterpart is cleared when a selection changes; custom URLs are preserved. Swap still exchanges the inputs for manual analysis. Matches are explicit prospecting hypotheses, not asserted purchasing needs or customer relationships. Recents only reorder eligible choices. Unknown public URLs remain usable manually. Typing and suggestions make no network/model calls. Only directory companies enter the local recent list. Directory domains and product capabilities were checked against public official pages; access during analysis still depends on robots and site availability.
 
 The new evidence auditor runs after opportunities and before writing. It supplies verdicts with exact source quotations; Python rejects missing/invented evidence. Both writer and final reviewer receive the audit. This adds one model call and can still fail; it is not a truth guarantee. New reports use schema 2 and contain six actual outputs; schema 1 reports retain their five recorded stages.
 
 The packaged key lives at `~/Library/Application Support/LeadPilot/.env`, outside the bundle and Git. Environment values override local settings. The installer setup copies the existing project key only when the application key file is absent. Settings updates the local file with permissions 0600.
+
+### Curated pairing map
+
+| Seller | Potential customers |
+| --- | --- |
+| Braintrust | Gamma, Perplexity |
+| Langfuse | Perplexity, Notion |
+| Modal | Gamma, Canva |
+| Unstructured | Notion, Canva |
+
+Filtering works in reverse as well: choosing Canva offers Modal and Unstructured as sellers. Each row shows a short potential sales angle. Empty fields show four companies for that role; unknown URLs do not produce invented matches. Older directory entries in local recents are ignored.
