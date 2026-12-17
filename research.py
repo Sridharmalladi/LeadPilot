@@ -102,7 +102,9 @@ def get_public(url, before_request=None, max_bytes=MAX_BYTES):
                     if response.status_code != 200:
                         return url, "", response.status_code
                     content_type = response.headers.get("Content-Type", "").lower()
-                    if content_type and not any(kind in content_type for kind in ("text/", "xhtml")):
+                    # Some sites serve their plain robots file as a download.
+                    robots_download = parts.path == '/robots.txt' and content_type.split(';')[0].strip() == 'application/octet-stream'
+                    if content_type and not robots_download and not any(kind in content_type for kind in ("text/", "xhtml")):
                         raise ResearchError(f"{url}: expected a public text/HTML page.")
                     chunks, size, started = [], 0, time.monotonic()
                     for chunk in response.iter_content(16384):

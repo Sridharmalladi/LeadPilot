@@ -8,6 +8,21 @@ from fixtures import OUTPUTS, SOURCES
 
 
 class AgentTests(unittest.TestCase):
+    def test_audit_retries_invalid_references_once_without_accepting_bad_evidence(self):
+        from agents import audit_evidence, AgentError
+        calls = []
+        bad = copy.deepcopy(OUTPUTS['auditor'])
+        bad['checks'][0]['evidence'] = [{'source_id': 'S1', 'quote_id': 'S1Q999'}]
+        def model(role, data, *args):
+            calls.append(copy.deepcopy(data))
+            return bad if len(calls) == 1 else copy.deepcopy(OUTPUTS['auditor'])
+        self.assertEqual(audit_evidence({}, {}, {}, SOURCES, 'key', 'model', model), OUTPUTS['auditor'])
+        self.assertEqual(len(calls), 2)
+        self.assertIn('Unknown audit excerpt', calls[1]['validation_error'])
+        self.assertEqual(calls[1]['quote_options'], calls[0]['quote_options'])
+        with self.assertRaises(AgentError):
+            audit_evidence({}, {}, {}, SOURCES, 'key', 'model', lambda *args: bad)
+
     def test_pipeline_has_parallel_research_and_dependent_distinct_calls(self):
         from agents import run_pipeline
         barrier = threading.Barrier(2, timeout=3)

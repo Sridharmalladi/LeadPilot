@@ -1,3 +1,19 @@
+# Accessible-source rehearsal
+
+Fresh collection passed for all eight curated companies on December 17, 2026: Braintrust (3 pages), Langfuse (3), Modal (3), Unstructured (2), Gamma (1), Perplexity (1), Canva (1), and Notion (3). Run `.venv/bin/python scripts/check_sources.py` before presenting; no API key or model calls are needed for that check.
+
+Gamma, Perplexity and Canva homepages returned HTTP 403. The app deliberately uses their official public developer documentation for root inputs, records the actual fetched URLs, and warns that this covers platform/API capabilities rather than the entire company or its internal needs. Custom page URLs remain unchanged. Unstructured's plain-text robots.txt was served as application/octet-stream; that specific MIME case is accepted while robots rules, public-address checks and response limits remain enforced.
+
+A fresh Braintrust → Gamma analysis completed all six real agents with `openai/gpt-4.1-mini` at `2026-12-17T07:15:31+00:00`. Its genuine local report is `2026-12-17T07-15-31+00-00.json`, under Application Support/LeadPilot/reports. Stage durations: seller 4.59s, prospect 3.89s (parallel), opportunities 5.65s, auditor 18.58s, writer 4.88s, reviewer 16.66s.
+
+Two Unstructured → Canva rehearsals stopped at invalid audit excerpt references, including one that exhausted a correction attempt; neither was saved as complete. An invalid audit now gets one correction attempt using the same excerpt catalog and explicit validation feedback. References and exact quotations must still pass validation; a second invalid result stops the run. This may add one paid call. The final accepted agent output remains unchanged raw JSON.
+
+A subsequent fresh Unstructured → Canva run completed all six agents at `2026-12-17T07:20:20+00:00`, saved as `2026-12-17T07-20-20+00-00.json`. Its audit passed on the first call. Stage durations: seller 8.58s, prospect 2.42s (parallel), opportunities 6.30s, auditor 25.04s, writer 9.34s, reviewer 17.08s. Both new completed reports passed saved-report validation. Successful rehearsal does not guarantee future model outputs or website availability.
+
+Current deterministic validation: 38 tests, including official-source routing and disclosure, original-input validation, robots MIME handling, and bounded audit correction. The native arm64 bundle was rebuilt, deep/strict signature verification passed, and its window was inspected while replaying the genuine Braintrust → Gamma report. Earlier release notes below are historical.
+
+---
+
 # Curated matching update
 
 Current suggestions use eight companies and eight directional prospecting hypotheses: Braintrust → Gamma/Perplexity; Langfuse → Perplexity/Notion; Modal → Gamma/Canva; Unstructured → Notion/Canva. Choosing a seller opens exactly two prospects; choosing a prospect first offers exactly two sellers. Initial fields each show their four role-specific companies. There is no broad-tag fallback or unrelated recent-company injection.

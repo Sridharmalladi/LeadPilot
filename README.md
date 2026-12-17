@@ -8,7 +8,7 @@ Seller and prospect researchers make independent OpenRouter calls in parallel. T
 
 Open `dist/LeadPilot.app`. It is a native arm64 bundle for macOS 14 or later, built and ad-hoc signed on this Mac. No Python installation is needed to run the bundle. It is not notarized for distribution to other Macs.
 
-For a live analysis, open Settings, enter your OpenRouter key and test the selected model. Settings saves the key in a local owner-only `.env` file, loaded automatically on later launches. The tested default is `openai/gpt-4.1-mini`; availability and prices can change, and calls consume credits. Reports contain no key. Use Slack → Automattic or PostHog → Linear for software-focused research.
+For a live analysis, open Settings, enter your OpenRouter key and test the selected model. Settings saves the key in a local owner-only `.env` file, loaded automatically on later launches. The tested default is `openai/gpt-4.1-mini`; availability and prices can change, and calls consume credits. Reports contain no key. Use Braintrust → Gamma for a rehearsed curated pair.
 
 Select an agent in the left list, then use **Summary** or **Agent output**. Both tabs follow that agent: an extractive conclusion with expandable findings and evidence, and unchanged raw JSON. Live outputs appear as each agent completes. The dark workflow graph animates real running calls and stays stationary in saved replay; there is no animation checkbox. At smaller window heights the graph hides to keep the content readable.
 
@@ -59,6 +59,18 @@ open dist/LeadPilot.app --args --replay "/absolute/path/to/run.json"
 
 ## Collection and reliability
 
+All eight directory companies passed a fresh check through the actual collector on December 17, 2026. Gamma, Perplexity and Canva homepages returned HTTP 403, so their root inputs use official developer documentation instead:
+
+| Company | Research source |
+| --- | --- |
+| Gamma | https://developers.gamma.app/docs/getting-started |
+| Perplexity | https://docs.perplexity.ai/ |
+| Canva | https://www.canva.dev/docs/connect/ |
+
+Braintrust, Langfuse, Modal, Unstructured and Notion use their homepages. Collection status and saved warnings disclose documentation coverage: platform/API capabilities, not a comprehensive company profile or proof of internal needs. Custom page paths are preserved. Unstructured's valid robots.txt is accepted despite its download MIME type; robots restrictions still apply. Sources and dates remain inspectable.
+
+Before a demonstration, run `.venv/bin/python scripts/check_sources.py` to check all eight again with fresh requests and no model calls. It exits nonzero if any company lacks usable text. Website access can change after a successful check.
+
 The collector requests a homepage plus up to two relevant same-domain pages. You can assign at most two extra official public URLs to either company. It retains at most about 12,000 characters per company, strips clutter and personal contact patterns, checks robots.txt, and limits bytes, redirects and network timeouts. Use sites whose terms permit this limited research. No logins, browser bypass, search API, mass crawl or private pages are involved.
 
 Local/private addresses, userinfo and non-HTTP(S) URLs are rejected. Every redirect is revalidated. Website connections use a validated public IP while retaining the original TLS name, preventing DNS rebinding between validation and connection. Browser-only security pages are rejected as company evidence. For blocked or sparse sites, supply another official URL or actual pasted source text with its URL. Pasted material is visibly labeled **user-provided, not fetched**.
@@ -71,7 +83,7 @@ Model review is fallible. A source ID establishes traceability, not factual enta
 
 Click either website field for role-specific suggestions from eight curated AI/software companies, or filter by name/domain. Selecting either company opens only its two mapped counterparts; you choose the second company. Suggest match starts with Braintrust when both inputs are empty, then opens Gamma and Perplexity. An incompatible curated counterpart is cleared when a selection changes; custom URLs are preserved. Swap still exchanges the inputs for manual analysis. Matches are explicit prospecting hypotheses, not asserted purchasing needs or customer relationships. Recents only reorder eligible choices. Unknown public URLs remain usable manually. Typing and suggestions make no network/model calls. Only directory companies enter the local recent list. Directory domains and product capabilities were checked against public official pages; access during analysis still depends on robots and site availability.
 
-The new evidence auditor runs after opportunities and before writing. It supplies verdicts with exact source quotations; Python rejects missing/invented evidence. Both writer and final reviewer receive the audit. This adds one model call and can still fail; it is not a truth guarantee. New reports use schema 2 and contain six actual outputs; schema 1 reports retain their five recorded stages.
+The new evidence auditor runs after opportunities and before writing. It supplies verdicts with exact source quotations; Python rejects missing/invented evidence. Both writer and final reviewer receive the audit. An invalid audit gets one correction call against the same excerpts; a second invalid audit stops the run. This normally adds one model call, with a possible additional correction call, and can still fail; it is not a truth guarantee. New reports use schema 2 and contain six actual outputs; schema 1 reports retain their five recorded stages.
 
 The packaged key lives at `~/Library/Application Support/LeadPilot/.env`, outside the bundle and Git. Environment values override local settings. The installer setup copies the existing project key only when the application key file is absent. Settings updates the local file with permissions 0600.
 

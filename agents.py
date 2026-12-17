@@ -215,6 +215,22 @@ def find_opportunities(seller, prospect, sources, key, model, call=call_model):
     return validate_output("opportunities", call("opportunities", {"seller": seller, "prospect": prospect, "sources": sources}, key, model), sources)
 
 
+def audit_evidence(seller, prospect, opportunities, sources, key, model, call=call_model):
+    data = {"seller": seller, "prospect": prospect, "opportunities": opportunities,
+            "sources": sources, "quote_options": quote_catalog(sources)}
+    for attempt in range(2):
+        # A validation failure gets one correction attempt against the same evidence.
+        # Provider/auth errors still propagate immediately; invalid evidence never passes.
+        result = call("auditor", data, key, model)
+        try:
+            return validate_output("auditor", result, sources)
+        except AgentError as error:
+            if attempt:
+                raise
+            data = {**data, "validation_error": str(error),
+                    "correction": "Return a complete corrected audit. Copy quote_id and its source_id exactly from quote_options. If no excerpt supports a claim, mark it unsupported or hypothesis with empty evidence."}
+
+
 def write_sales_brief(seller, prospect, opportunities, sources, key, model, call=call_model, audit=None):
     data = {"seller": seller, "prospect": prospect, "opportunities": opportunities, "sources": sources, "audit": audit}
     return validate_output("writer", call("writer", data, key, model), sources)
@@ -250,7 +266,7 @@ def run_pipeline(seller_sources, prospect_sources, key, model, selling_context="
         outputs["prospect"], timings["prospect"] = prospect_job.result()
     seller, prospect = outputs["seller"], outputs["prospect"]
     outputs["opportunities"], timings["opportunities"] = run("opportunities", lambda: find_opportunities(seller, prospect, sources, key, model, call))
-    outputs["auditor"], timings["auditor"] = run("auditor", lambda: validate_output("auditor", call("auditor", {"seller": seller, "prospect": prospect, "opportunities": outputs["opportunities"], "sources": sources, "quote_options": quote_catalog(sources)}, key, model), sources))
+    outputs["auditor"], timings["auditor"] = run("auditor", lambda: audit_evidence(seller, prospect, outputs["opportunities"], sources, key, model, call))
     outputs["writer"], timings["writer"] = run("writer", lambda: write_sales_brief(seller, prospect, outputs["opportunities"], sources, key, model, call, audit=outputs["auditor"]))
     outputs["reviewer"], timings["reviewer"] = run("reviewer", lambda: verify_report(outputs["writer"], outputs["opportunities"], seller, prospect, sources, key, model, call, audit=outputs["auditor"]))
     review = outputs["reviewer"]

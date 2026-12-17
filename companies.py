@@ -25,6 +25,21 @@ PAIRINGS = {
     ('unstructured.io', 'canva.com'): 'Explore document ingestion for AI workflows',
 }
 
+# Public, official product documentation tested with LeadPilot's HTTP collector.
+# These are deliberate sources, not proxies around a blocked homepage.
+RESEARCH_URLS = {
+    'gamma.app': 'https://developers.gamma.app/docs/getting-started',
+    'perplexity.ai': 'https://docs.perplexity.ai/',
+    'canva.com': 'https://www.canva.dev/docs/connect/',
+}
+
+
+def research_url(url):
+    parts = urlsplit(url if '://' in url else 'https://'+url)
+    if parts.path in ('', '/') and not parts.query:
+        return RESEARCH_URLS.get(domain(url), url)
+    return url
+
 
 def domain(value):
     try:

@@ -7,6 +7,32 @@ from fixtures import SOURCES
 
 
 class UpdateTests(unittest.TestCase):
+    def test_curated_homepages_use_accessible_official_sources_only(self):
+        from companies import research_url
+        self.assertEqual(research_url('https://www.perplexity.ai/'), 'https://docs.perplexity.ai/')
+        self.assertEqual(research_url('https://gamma.app/'), 'https://developers.gamma.app/docs/getting-started')
+        self.assertEqual(research_url('https://www.canva.com/'), 'https://www.canva.dev/docs/connect/')
+        self.assertEqual(research_url('https://www.canva.com/custom-page'), 'https://www.canva.com/custom-page')
+        self.assertEqual(research_url('https://custom.example/'), 'https://custom.example/')
+
+    def test_analysis_uses_official_documentation_and_discloses_narrower_coverage(self):
+        from app import collect_and_analyze
+        from test_storage import sample_report
+        calls = []
+        def fetch(url, prefix, **kwargs):
+            calls.append(url)
+            return {'sources': [{'id': prefix+'1', 'url': url, 'title': 'Official overview', 'text': 'Documented platform capabilities', 'fetched_at': '2026-12-17T00:00:00+00:00', 'origin': 'fetched'}], 'warnings': [], 'cached': False}
+        options = {'extras': [], 'pasted': None, 'paste_role': 'seller', 'use_cache': False, 'selling_context': ''}
+        with patch('app.fetch_pages', side_effect=fetch), patch('app.run_pipeline', return_value=sample_report()) as pipeline, patch('app.save_report'):
+            report = collect_and_analyze('https://modal.com/', 'https://www.canva.com/', 'test-key', 'test/model', options, lambda *a: None)
+        self.assertEqual(calls, ['https://modal.com/', 'https://www.canva.dev/docs/connect/'])
+        self.assertEqual(pipeline.call_args.args[1][0]['url'], 'https://www.canva.dev/docs/connect/')
+        self.assertTrue(any('not the entire company' in w for w in report['warnings']))
+        with patch('app.fetch_pages') as fetch:
+            with self.assertRaises(ValueError):
+                collect_and_analyze('file://gamma.app/', 'https://modal.com/', 'key', 'model', options, lambda *a: None)
+            fetch.assert_not_called()
+
     def test_six_agent_report_round_trip_preserves_audit(self):
         from fixtures import OUTPUTS, DRAFT
         from storage import save_report, load_report

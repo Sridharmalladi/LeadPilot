@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from agents import ROLES, run_pipeline, test_connection
 from config import load_settings, save_settings
 from company_input import CompanyInput
-from companies import COMPANIES, PAIRINGS, domain, suggestions, remember
+from companies import COMPANIES, PAIRINGS, domain, suggestions, remember, research_url
 from research import fetch_pages, normalize_url, resolve_public
 from storage import application_dir, load_report, report_markdown, save_report
 from urllib.parse import urlsplit
@@ -47,9 +47,14 @@ def collect_and_analyze(seller_url, prospect_url, key, model, options, progress)
     progress("collection", "running", 0.0, None)
     results = []
     for role, url, prefix in (("seller", seller_url, "S"), ("prospect", prospect_url, "P")):
+        url = normalize_url(url)  # Validate the original input before curated source routing.
         extras = [item["url"] for item in options["extras"] if item["role"] == role]
         pasted = options.get("pasted") if options.get("paste_role") == role else None
-        result = fetch_pages(url, prefix, extra_urls=extras, pasted=pasted, use_cache=options["use_cache"])
+        source_url = research_url(url)
+        result = fetch_pages(source_url, prefix, extra_urls=extras, pasted=pasted, use_cache=options["use_cache"])
+        if source_url != url:
+            result['warnings'].append('Source coverage: using official developer documentation at ' + source_url + ' instead of the homepage. This documents platform/API capabilities, not the entire company or its internal needs.')
+            result['research_url'] = source_url
         results.append(result)
         progress("collection", "running", 0.0, {"role": role, **result})
     report = run_pipeline(results[0]["sources"], results[1]["sources"], key, model,
@@ -403,6 +408,8 @@ class MainWindow(QMainWindow):
                 self.current_sources = [s for s in self.current_sources if not s['id'].startswith(prefix)] + output['sources']
                 dates = ", ".join(s["id"] + " " + str(s["fetched_at"]) for s in output["sources"])
                 self.status_label.setText(("Using cached snapshots: " if output["cached"] else "Collected sources: ") + dates)
+                if output.get('research_url'):
+                    self.status_label.setText('Collected official documentation: ' + output['research_url'])
             else:
                 self.status_label.setText("Collecting public website pages and checking robots.txt…")
             self.refresh_views()

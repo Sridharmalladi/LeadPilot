@@ -7,6 +7,18 @@ import requests
 
 
 class ResearchTests(unittest.TestCase):
+    def test_mislabeled_plain_text_robots_is_accepted_but_binary_pages_are_not(self):
+        from research import get_public, ResearchError
+        def response():
+            result = requests.Response()
+            result.status_code = 200
+            result.headers['Content-Type'] = 'application/octet-stream'
+            result.raw = io.BytesIO(b'User-agent: *\nAllow: /\n')
+            return result
+        with patch('research.resolve_public', return_value=['93.184.216.34']), patch('research.requests.Session.get', side_effect=lambda *a, **k: response()):
+            self.assertIn('Allow: /', get_public('https://example.com/robots.txt')[1])
+            with self.assertRaises(ResearchError): get_public('https://example.com/download')
+
     def test_public_urls_are_normalized_but_unsafe_inputs_are_rejected(self):
         from research import normalize_url, ResearchError
         self.assertEqual(normalize_url("example.com/about#team"), "https://example.com/about")
