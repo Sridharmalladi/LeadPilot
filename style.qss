@@ -31,4 +31,4 @@ QToolButton:hover { color: #b6aaff; }
 QScrollBar:vertical { background: #101722; width: 9px; margin: 0; }
 QScrollBar::handle:vertical { background: #40516c; border-radius: 4px; min-height: 28px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-QToolTip { background: #233149; color: #e5ecf9; border: 1px solid #637493; }
+QToolTip { background: #233149; color: #e5ecf9; border: 1px solid #637493; padding: 8px; }

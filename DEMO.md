@@ -1,3 +1,11 @@
+# Workflow explanation cards
+
+Hover over any of the six workflow nodes or its label to see the stage's inputs, actual tools and purpose. The same text is available on agent-list entries, including accessible descriptions and Shift+F1 help. Cards explain the shared requests/BeautifulSoup collection step, separate OpenRouter calls, excerpt validation and draft checks, and distinguish live execution from recorded replay. They are static architecture notes and do not invoke a model.
+
+Validation: all six node and label hit areas and sidebar explanations were exercised through Qt help events, with model requests blocked; no analysis started. The tooltip was visually inspected. All 38 tests passed. The keyboard-completion test now isolates recent-company history instead of depending on the user's local ordering.
+
+---
+
 # Accessible-source rehearsal
 
 Fresh collection passed for all eight curated companies on December 17, 2026: Braintrust (3 pages), Langfuse (3), Modal (3), Unstructured (2), Gamma (1), Perplexity (1), Canva (1), and Notion (3). Run `.venv/bin/python scripts/check_sources.py` before presenting; no API key or model calls are needed for that check.

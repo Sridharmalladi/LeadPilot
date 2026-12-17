@@ -1,11 +1,12 @@
 """Native dark widgets: evidence disclosures and a status-driven agent graph."""
 import math
-from PySide6.QtCore import Qt, QTimer, Signal, QUrl, QPointF, QRectF
+import html
+from PySide6.QtCore import Qt, QTimer, Signal, QUrl, QPointF, QRectF, QEvent
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QFrame, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget,
+    QFrame, QLabel, QScrollArea, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
-from presentation import STAGES, stage_summary, stage_sections, sections_html, short_text
+from presentation import STAGES, stage_summary, stage_sections, sections_html, short_text, stage_help
 
 
 def logo_icon(size=256):
@@ -198,7 +199,8 @@ class AgentFlow(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(40)
         self.timer.timeout.connect(self.advance)
-        self.setAccessibleName('Agent workflow: seller and prospect in parallel, then opportunities, writer, reviewer')
+        self.setAccessibleName('Agent workflow: seller and prospect in parallel, then opportunities, auditor, writer, reviewer')
+        self.setAccessibleDescription('Hover over a node or agent list entry to learn its inputs, tools and purpose.')
 
     def set_state(self, role, status):
         self.states[role] = status
@@ -264,9 +266,31 @@ class AgentFlow(QWidget):
             painter.drawText(QRectF(point.x()-65, point.y()+20, 130, 22), Qt.AlignmentFlag.AlignCenter, label)
         painter.end()
 
-    def mousePressEvent(self, event):
+    def node_at(self, position):
         for index, point in enumerate(self.positions()):
-            if math.hypot(event.position().x()-point.x(), event.position().y()-point.y()) < 26:
-                self.selected.emit(list(STAGES).index(list(self.states)[index]))
-                return
+            label = QRectF(point.x()-65, point.y()+20, 130, 22)
+            if math.hypot(position.x()-point.x(), position.y()-point.y()) < 26 or label.contains(QPointF(position)):
+                return index
+        return None
+
+    def event(self, event):
+        if event.type() == QEvent.Type.ToolTip:
+            index = self.node_at(event.pos())
+            if index is not None:
+                role = list(self.states)[index]
+                explanation = html.escape(stage_help(role)).replace('\n', '<br>')
+                point = self.positions()[index]
+                area = QRectF(point.x()-65, point.y()-26, 130, 70).toAlignedRect()
+                QToolTip.showText(event.globalPos(), '<div style="width: 380px">' + explanation + '</div>', self, area, 30000)
+            else:
+                QToolTip.hideText()
+                event.ignore()
+            return True
+        return super().event(event)
+
+    def mousePressEvent(self, event):
+        index = self.node_at(event.position())
+        if index is not None:
+            self.selected.emit(list(STAGES).index(list(self.states)[index]))
+            return
         super().mousePressEvent(event)

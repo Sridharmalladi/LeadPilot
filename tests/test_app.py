@@ -3,6 +3,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import unittest
+from unittest.mock import patch
 from PySide6.QtWidgets import QApplication
 
 
@@ -61,7 +62,9 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(window.tabs.count(), 2)
         window.close()
 
-    def test_keyboard_company_selection_inserts_url_without_running_agents(self):
+    @patch('company_input.load_recents', return_value=[])
+    @patch('app.remember')
+    def test_keyboard_company_selection_inserts_url_without_running_agents(self, _remember, _recents):
         from app import MainWindow
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest

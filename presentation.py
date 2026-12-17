@@ -12,6 +12,36 @@ STAGES = {
     'reviewer': ('Reviewer', 'Checking claims'),
 }
 
+# Architecture notes for explaining the demo; these describe code, not model claims.
+STAGE_HELP = {
+    'seller': 'Input: seller website snapshots and optional selling context.\n'
+              'Tools: OpenRouter model via requests; Python JSON and source-ID validation.\n'
+              'Purpose: identify documented products, capabilities and unknowns. Runs alongside prospect research.',
+    'prospect': 'Input: prospect website snapshots.\n'
+                'Tools: OpenRouter model via requests; Python JSON and source-ID validation.\n'
+                'Purpose: identify published business signals and unknowns, without assuming buying needs. Runs alongside seller research.',
+    'opportunities': 'Input: both research outputs and collected snapshots.\n'
+                     'Tools: a separate OpenRouter call via requests; Python checks citations, match labels and the three-opportunity limit.\n'
+                     'Purpose: connect seller capabilities to prospect signals and label unconfirmed needs as hypotheses.',
+    'auditor': 'Input: research, opportunities and numbered exact source excerpts.\n'
+               'Tools: a separate OpenRouter call via requests; evidence.quote_catalog and Python validation check excerpt IDs and exact source text.\n'
+               'Purpose: flag unsupported claims before writing. Invalid output gets one correction attempt; repeated failure stops analysis.',
+    'writer': 'Input: research, opportunities, source snapshots and evidence audit.\n'
+              'Tools: a separate OpenRouter call via requests; Python checks citations, three questions and the 60–100 word email.\n'
+              'Purpose: draft the meeting brief, discovery questions, pitch and outreach email. Nothing is sent.',
+    'reviewer': 'Input: draft, research, opportunities, snapshots and evidence audit.\n'
+                'Tools: a separate OpenRouter call via requests; Python validates JSON, citations and revised draft structure.\n'
+                'Purpose: review factual claims, flag limitations and revise the draft. Review is not a guarantee of truth.',
+}
+
+
+def stage_help(role):
+    return STAGES[role][0] + '\n\n' + STAGE_HELP[role] + (
+        '\n\nShared evidence collection: requests fetches public pages; BeautifulSoup extracts readable text. '
+        'The app checks robots.txt and public addresses before supplying snapshots to the agents. '
+        'Agents do not browse independently.\n\nLive mode uses model calls; saved replay reads recorded outputs.'
+    )
+
 
 def short_text(text, words=38):
     """An explicitly extractive preview, preserving the original wording."""

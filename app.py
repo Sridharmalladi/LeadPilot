@@ -19,7 +19,7 @@ from companies import COMPANIES, PAIRINGS, domain, suggestions, remember, resear
 from research import fetch_pages, normalize_url, resolve_public
 from storage import application_dir, load_report, report_markdown, save_report
 from urllib.parse import urlsplit
-from presentation import STAGES
+from presentation import STAGES, stage_help
 from ui_components import AgentFlow, StageView, logo_icon
 
 AGENT_NAMES = [STAGES[r][0] for r in ROLES]
@@ -244,6 +244,11 @@ class MainWindow(QMainWindow):
         self.agent_list = QListWidget()
         for name in AGENT_NAMES:
             self.agent_list.addItem(f"{name}\nWaiting")
+            item = self.agent_list.item(self.agent_list.count()-1)
+            help_text = stage_help(ROLES[self.agent_list.count()-1])
+            item.setToolTip(help_text)
+            item.setWhatsThis(help_text)
+            item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, help_text)
         activity_layout.addWidget(self.agent_list)
         splitter.addWidget(activity)
         workspace = QWidget()

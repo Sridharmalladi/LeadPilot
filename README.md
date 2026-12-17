@@ -12,6 +12,8 @@ For a live analysis, open Settings, enter your OpenRouter key and test the selec
 
 Select an agent in the left list, then use **Summary** or **Agent output**. Both tabs follow that agent: an extractive conclusion with expandable findings and evidence, and unchanged raw JSON. Live outputs appear as each agent completes. The dark workflow graph animates real running calls and stays stationary in saved replay; there is no animation checkbox. At smaller window heights the graph hides to keep the content readable.
 
+Hover over any workflow node or agent-list entry for its inputs, tools and purpose. These architecture notes explain the shared requests/BeautifulSoup collector, separate OpenRouter calls and Python validation. They work before a run and during saved replay, without making additional calls. Agent-list entries also provide accessible descriptions and Shift+F1 help.
+
 Choose **Load saved report** to open a genuine recorded run without a key or network. Reports and original website snapshots live under:
 
 ```text
